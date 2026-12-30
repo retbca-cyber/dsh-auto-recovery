@@ -22,13 +22,13 @@ When a request, tool call, or turn ends with `error`, the plugin waits for the s
 
 Crashes, restarts and abrupt process exits can leave unfinished conversations behind. Turn on **“Recover after unexpected interruptions”** and unfinished turns are picked up again after the host recovers. This opt-in is off by default; the choice stays yours.
 
-### 3. Recover successfully, get your retries back
-
-The retry budget is not a one-way ticket. When a recovered turn completes, the plugin resets the count for that failure cycle. The next independent interruption starts again at attempt 1. A failure that keeps failing still shares the same cap and stops.
-
-### 4. It continues with care, not blindly
+### 3. It continues with care, not blindly
 
 The continuation prompt asks the model to **check what already exists and verify the real state of interrupted tool calls before finishing only what is left**. Completed turns, `max-tokens`, `blocked`, parent cancellations and a fresh real user message all cancel or supersede a queued recovery.
+
+### 4. You stay in control
+
+Automatic recovery stops after at most 3 attempts and records why it gave up. Error recovery, interruption recovery, manual-stop recovery and subagent handling can be toggled separately, and the retry pacing and continuation prompt are editable at any time. Settings, counters and the waiting queue persist in the current DSH profile across restarts.
 
 ## The control panel at a glance
 
@@ -42,17 +42,28 @@ The continuation prompt asks the model to **check what already exists and verify
 
 Defaults: error recovery on, unexpected-interruption recovery off, at most 3 automatic attempts, initial delay 2000 ms, max delay 30000 ms, and a 2500 ms post-startup delay. Settings, counters and queue are persisted in `.dsh-auto-recovery/state.json` inside the current DSH profile.
 
-## Install
+## Install: three steps and you are done
 
-Once listed, search for `dsh-auto-recovery` in the [DSH plugin marketplace](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin).
+### Option 1: one-click installer (recommended)
 
-Or install from the command line (after the npm release is available):
+No terminal, no Node.js/npm setup and no build step:
+
+1. Open the [v0.1.5 release](https://github.com/retbca-cyber/dsh-auto-recovery/releases/tag/v0.1.5) and download `dsh-auto-recovery-0.1.5-installer.zip` under **Assets**.
+2. Extract it, save your work, **quit DeepSeek Harness completely**, then double-click **`一键安装.cmd`**.
+3. When the window says the install succeeded, reopen DeepSeek Harness and open **Settings → Auto Recovery**.
+
+The installer finds DeepSeek Harness, its profile and its bundled runtime automatically, backs up the profile configuration before changing it, and does not delete any conversations or recovery records.
+
+### Option 2: DSH marketplace or local package
+
+- Once listed, search for `dsh-auto-recovery` in the [DSH plugin marketplace](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin) and install it from there.
+- Or download the attached `dsh-auto-recovery-0.1.5.tgz` and use **Plugins → Install from file/local package** — no build step. Restart DSH, then open **Settings → Auto Recovery**.
+
+### Option 3: command line (after the npm release is available)
 
 ```sh
 dsh plugin add dsh-auto-recovery@0.1.5
 ```
-
-A prebuilt `dsh-auto-recovery-0.1.5.tgz` is attached to the release page. Use **Plugins → Install from file/local package** and select it — no build step. Restart DSH, then open **Settings → Auto Recovery**.
 
 Suggested first run:
 
@@ -63,7 +74,7 @@ Suggested first run:
 ## Compatibility and boundaries
 
 - Requires DSH `>=0.2.3-alpha.1` and Node `>=22`. The UI uses the host’s `settings.section` slot and HTTP routes rather than private UI components.
-- **Recover after unexpected interruptions** is off by default and overlaps in purpose with the official `dsh-session-auto-resume`. If you enable both, keep only one of them responsible. This plugin adds error recovery, retry caps, reset-on-success and the visual panel.
+- **Recover after unexpected interruptions** is off by default and overlaps in purpose with the official `dsh-session-auto-resume`. If you enable both, keep only one of them responsible. This plugin adds error recovery, retry caps and the visual panel.
 - Recovery continues the **conversation**; it does not roll back tool side effects, restore deleted files, or guarantee success when the model service itself is unavailable. After recovery, check the transcript if tools with side effects (file writes, payments, messages) were interrupted.
 - Automatic recovery consumes model quota.
 - Recovery data is accessible only to the local DSH owner; the plugin includes no telemetry and sends recovery data to no third party. Continuations go through the current DSH host.
@@ -71,7 +82,7 @@ Suggested first run:
 ## FAQ
 
 **What counts as a successful recovery?**
-The turn after an automatic continuation completes normally. A failed retry alone does not reset the budget.
+The turn after an automatic continuation completes normally.
 
 **Will it resume after I press Stop?**
 Not by default. Only if you explicitly turn on **Recover after manual stops**.
@@ -87,7 +98,7 @@ Check that **Recover after unexpected interruptions** is enabled and the convers
 Pure ESM, no build step. Host code lives in `lib/`, the client bundle in `client/`, and tests in `test/`.
 
 ```sh
-npm test          # settings, state repair, backoff, budget reset and client registration
+npm test          # settings, state repair, backoff, retry caps and client registration
 npm run check     # syntax checks + full test suite
 npm pack          # build the installable tarball
 ```

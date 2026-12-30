@@ -1,0 +1,8 @@
+url: https://github.com/GITHUB_OWNER/dsh-auto-recovery
+name: GITHUB_OWNER/dsh-auto-recovery
+category: workflow
+description:
+  en: Resumes DSH conversations after errors or unexpected interruptions with capped backoff retries, reset-on-success budgets and a visual settings page.
+  zh: 在对话因报错或意外中断时按退避与次数上限自动续跑，恢复成功后重置次数，并提供可视化设置页面。
+icon: https://raw.githubusercontent.com/GITHUB_OWNER/dsh-auto-recovery/main/assets/icon-180.png
+tarball: https://github.com/GITHUB_OWNER/dsh-auto-recovery/releases/download/v0.1.5/dsh-auto-recovery-0.1.5.tgz

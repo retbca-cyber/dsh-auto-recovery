@@ -334,7 +334,7 @@ test('a completed recovery resets the retry budget for the next independent inte
   h.emit(agent.session, event('turn/end', 2, { kind: 'completed' }))
   let status = await h.call('status')
   assert.equal(status.json.stats.recovered, 1)
-  assert.match(status.json.history[0].message, /恢复次数已重置/)
+  assert.match(status.json.history[0].message, /自动恢复后本轮已完成/)
   let persisted = readState(h.stateFile)
   assert.equal(persisted.retries['session-budget-cycle'], undefined)
   assert.equal(persisted.outcomes['session-budget-cycle'], undefined)

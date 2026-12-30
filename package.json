@@ -1,7 +1,7 @@
 {
   "name": "dsh-auto-recovery",
   "version": "0.1.5",
-  "description": "DSH plugin: Error? Interrupted? Let it recover. Auto-resume DeepSeek Harness conversations with capped backoff, reset-on-success budgets and a visual settings page.",
+  "description": "别让一句报错清空一场好对话：DSH 对话自动恢复插件，报错或意外中断后自动续跑，指数退避、次数上限、恢复成功次数归零，附可视化设置面板。",
   "type": "module",
   "main": "lib/index.js",
   "icon": "assets/icon.svg",

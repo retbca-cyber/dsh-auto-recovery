@@ -1,0 +1,18 @@
+﻿dsh-auto-recovery 一键安装包
+==============================
+
+报错、断线、意外退出？让没说完的话，接着说。
+
+安装只需三步：
+1. 保存工作，并完全退出 DeepSeek Harness（包括系统托盘中的图标）。
+2. 双击本文件夹里的「一键安装.cmd」。
+3. 等窗口提示“安装成功”后，重新打开 DeepSeek Harness，进入「设置 → 自动恢复」。
+
+不需要命令行、Node.js、npm 或构建工具；安装器会自动寻找 DSH 和它自带的运行时。
+安装前会在 DSH 配置档案里备份 package.json、pnpm-lock.yaml 和 pnpm-workspace.yaml，不会删除你的对话或设置。
+
+如果 Windows 弹出安全提示，请确认文件来自本项目的 GitHub Release 后选择允许运行。
+如果安装器提示找不到 DSH：请先打开一次 DeepSeek Harness 桌面版再退出，然后重试。
+
+项目主页：https://github.com/retbca-cyber/dsh-auto-recovery
+最新版本：https://github.com/retbca-cyber/dsh-auto-recovery/releases/tag/v0.1.5

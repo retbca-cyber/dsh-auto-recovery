@@ -1,0 +1,81 @@
+{
+  "name": "dsh-auto-recovery",
+  "version": "0.1.5",
+  "description": "DSH plugin: Error? Interrupted? Let it recover. Auto-resume DeepSeek Harness conversations with capped backoff, reset-on-success budgets and a visual settings page.",
+  "type": "module",
+  "main": "lib/index.js",
+  "icon": "assets/icon.svg",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/retbca-cyber/dsh-auto-recovery.git"
+  },
+  "homepage": "https://github.com/retbca-cyber/dsh-auto-recovery#readme",
+  "bugs": {
+    "url": "https://github.com/retbca-cyber/dsh-auto-recovery/issues"
+  },
+  "keywords": [
+    "deepseek",
+    "harness",
+    "dsh",
+    "dsh-plugin",
+    "auto-recovery",
+    "auto-resume",
+    "reliability"
+  ],
+  "engines": {
+    "node": ">=22",
+    "dsh": ">=0.2.3-alpha.1"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "check": "node --check lib/index.js && node --check lib/core.js && node --check client/client.js && node --test test/*.test.mjs",
+    "pack:dry": "npm pack --dry-run"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-settings"
+      ],
+      "platform": "web"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-llm": ">=0.2.3-alpha.1",
+    "@deepseek-ai/dsh-web": ">=0.2.3-alpha.1"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh-llm": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-web": {
+      "optional": true
+    }
+  },
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./client/client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "assets",
+    "client",
+    "docs",
+    "lib",
+    "cordis.patch.yml",
+    "CHANGELOG.md",
+    "README.md",
+    "README.zh.md",
+    "screenshots.json",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  }
+}

@@ -4,6 +4,8 @@ DSH 插件市场（dshmarket / awesome-dsh-plugin）的收录方式是向公共�
 
 当前包已经包含 `dsh.bundle` 与 `cordis.patch.yml`，可以直接从仓库源码安装，不需要构建步骤。
 
+当前发布状态：源码已上传到 [retbca-cyber/dsh-auto-recovery](https://github.com/retbca-cyber/dsh-auto-recovery)，`v0.1.5` Release 与安装包已发布；市场收录 PR 见 [awesome-dsh-plugin#28300](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/28300)，CI 通过后等待维护者合并。
+
 ## 0. 一键自动发布（需要你的 GitHub 写权限）
 
 `publish-github.mjs` 会通过 GitHub REST API 完成：创建公开仓库、上传源码并写入 `repository` / `homepage` / `bugs` 字段、设置 `dsh-plugin` 等 topic、创建 `v0.1.5` Release 并上传预打包 tarball、Fork 市场目录、新增条目分支并向上游提交 PR。需要本机能够访问 `api.github.com`。
@@ -32,7 +34,7 @@ $node = 'C:\Users\Administrator\.dsh\dsh-runtimes\dsh-primary-runtime\dependenci
 ```json
 "repository": {
   "type": "git",
-  "url": "https://github.com/GITHUB_OWNER/dsh-auto-recovery.git"
+    "url": "https://github.com/retbca-cyber/dsh-auto-recovery.git"
 }
 ```
 
@@ -40,10 +42,10 @@ $node = 'C:\Users\Administrator\.dsh\dsh-runtimes\dsh-primary-runtime\dependenci
 
 ## 2. 提交市场条目
 
-Fork `awesome-dsh-plugin/awesome-dsh-plugin`，把 `entry.template.yml` 中的 `GITHUB_OWNER` 全部替换成实际 GitHub 用户名，新增文件：
+Fork `awesome-dsh-plugin/awesome-dsh-plugin`，`entry.template.yml` 已填入实际仓库地址，新增文件：
 
 ```text
-data/plugins/GITHUB_OWNER__dsh-auto-recovery.yml
+data/plugins/retbca-cyber__dsh-auto-recovery.yml
 ```
 
 条目包含中文简介、市场卡片位图 `assets/icon-180.png`，以及指向 `v0.1.5` Release 附件的 `tarball`。只改这一个文件，然后向上游 `main` 提交 PR。CI 会自动检查 manifest、仓库年龄、条目格式并生成 README；维护者审核代码和描述后合并，网站随后自动上线。

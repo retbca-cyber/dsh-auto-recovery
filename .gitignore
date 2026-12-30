@@ -1,0 +1,6 @@
+node_modules/
+dist/
+.dsh-auto-recovery/
+*.log
+*.tgz
+.DS_Store

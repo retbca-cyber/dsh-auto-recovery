@@ -2,7 +2,7 @@
   <img src="assets/banner-zh.png" width="880" alt="dsh-auto-recovery：报错、中断？让对话自己接上。">
   <h1>dsh-auto-recovery</h1>
   <p><strong>报错、断线、意外退出——让没说完的话，接着说。</strong></p>
-  <p>DeepSeek Harness（DSH）对话自动恢复插件，带一个真正能看懂、能掌控的可视化面板。</p>
+  <p>为 DeepSeek Harness（DSH）而生的对话自动恢复插件：把中断的对话从悬崖边接回来，<br>再给你一个真正看得懂、管得住的可视化面板。</p>
   <p><a href="README.md">English</a> · <a href="marketplace/SUBMIT.zh.md">投稿说明</a> · <a href="LICENSE">MIT License</a></p>
 </div>
 

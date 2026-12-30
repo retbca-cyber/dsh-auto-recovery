@@ -2,7 +2,7 @@
   <img src="assets/banner-en.png" width="880" alt="dsh-auto-recovery: Error? Interrupted? Let it recover.">
   <h1>dsh-auto-recovery</h1>
   <p><strong>When a conversation trips, let it pick up where it left off.</strong></p>
-  <p>Automatic conversation recovery for DeepSeek Harness (DSH) — with a visual control panel you will actually use.</p>
+  <p>Conversation recovery for DeepSeek Harness (DSH) that picks up where the error left off —<br>with a visual control panel you will actually use.</p>
   <p><a href="README.zh.md">简体中文</a> · <a href="marketplace/SUBMIT.zh.md">Submission notes</a> · <a href="LICENSE">MIT License</a></p>
 </div>
 

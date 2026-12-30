@@ -109,6 +109,19 @@ window.__ModuleLoader__.load({
         action_skipped: '跳过恢复',
         action_triggerFailed: '发送失败',
         action_cleared: '已取消',
+        historyRecovered: '第 {attempt} 次自动恢复后本轮已完成',
+        historyGaveUpMax: '已达到最大自动重试次数（{max}）',
+        historyScheduledError: '将在 {seconds} 秒后进行第 {attempt} 次恢复',
+        historyScheduledInterrupted: '检测到对话中断，将在 {seconds} 秒后继续',
+        historyScheduledStartup: '发现上次运行中断的对话，准备继续',
+        historyResolveRetry: '暂时无法打开会话（{detail}），{seconds} 秒后重试（{check}/{limit}）',
+        historySkippedMissing: '会话不存在：{detail}',
+        historySkippedUnresolvable: '多次尝试后仍无法打开会话：{detail}',
+        historySkippedBusy: '会话仍在运行，未重复发送恢复指令',
+        historyTriggerFailedMax: '发送恢复指令失败，且已达到最大重试次数',
+        historyTriggeredManual: '已手动触发恢复',
+        historyTriggeredAttempt: '第 {attempt} 次自动恢复已发出',
+        historySkippedUserStop: '手动停止不自动恢复',
         session: '会话',
         active: '运行中',
         noActive: '当前没有运行中的对话。',
@@ -204,6 +217,19 @@ window.__ModuleLoader__.load({
         action_skipped: 'Skipped',
         action_triggerFailed: 'Send failed',
         action_cleared: 'Cleared',
+        historyRecovered: 'Recovery #{attempt} completed this turn',
+        historyGaveUpMax: 'Reached the maximum of {max} automatic recovery attempts',
+        historyScheduledError: 'Attempt {attempt} will start in {seconds}s',
+        historyScheduledInterrupted: 'Interruption detected; continuing in {seconds}s',
+        historyScheduledStartup: 'Found a conversation interrupted by the last run; preparing to continue',
+        historyResolveRetry: 'Could not open the session yet ({detail}); retrying in {seconds}s ({check}/{limit})',
+        historySkippedMissing: 'Session does not exist: {detail}',
+        historySkippedUnresolvable: 'Session still could not be opened after several attempts: {detail}',
+        historySkippedBusy: 'The session is still running; no duplicate continuation was sent',
+        historyTriggerFailedMax: 'Could not send the continuation, and the retry limit has been reached',
+        historyTriggeredManual: 'Recovery triggered manually',
+        historyTriggeredAttempt: 'Automatic recovery attempt #{attempt} sent',
+        historySkippedUserStop: 'Manual stops are not recovered automatically',
         session: 'Session',
         active: 'Running',
         noActive: 'No conversations are running right now.',
@@ -436,6 +462,17 @@ window.__ModuleLoader__.load({
       } catch {
         return new Date(timestamp).toLocaleString()
       }
+    }
+
+    function formatHistoryMessage(item, lang, t) {
+      const rawMessage = typeof item.message === 'string' ? item.message : ''
+      const reason = typeof item.reason === 'string' ? item.reason : ''
+      const key = typeof item.messageKey === 'string' ? item.messageKey : ''
+      const knownKey = key && ((TEXT[lang] && TEXT[lang][key] !== undefined) || TEXT.zh[key] !== undefined)
+      const params = item.messageParams && typeof item.messageParams === 'object' ? item.messageParams : {}
+      const message = knownKey ? t(key, params) : rawMessage
+      if (!message) return reason
+      return reason && !message.includes(reason) ? `${message} — ${reason}` : message
     }
 
     function validateDraft(draft, t) {
@@ -854,7 +891,7 @@ window.__ModuleLoader__.load({
                       h('span', { className: 'dshar-history-time' }, formatTime(item.at, lang)),
                     ),
                     h('div', { className: 'dshar-history-msg' },
-                      `${item.message || item.reason || ''}${item.reason && item.message && item.reason !== item.message ? ` — ${item.reason}` : ''}`),
+                      formatHistoryMessage(item, lang, t)),
                     h('div', { className: 'dshar-history-label' }, `${t('session')} · ${item.label || item.sessionId || '—'}`),
                   ),
                 )),
@@ -886,7 +923,7 @@ window.__ModuleLoader__.load({
           ),
           h(
             'footer', { className: 'dshar-footer' },
-            h('span', null, t('footer', { version: data.plugin?.version || '0.1.5' })),
+            h('span', null, t('footer', { version: data.plugin?.version || '0.1.6' })),
             h(
               'div', { className: 'dshar-footer-actions' },
               confirmReset === 'logs'

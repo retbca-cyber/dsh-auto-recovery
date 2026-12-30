@@ -28,7 +28,7 @@ The continuation prompt asks the model to **check what already exists and verify
 
 ### 4. You stay in control
 
-Automatic recovery stops after at most 3 attempts and records why it gave up. Error recovery, interruption recovery, manual-stop recovery and subagent handling can be toggled separately, and the retry pacing and continuation prompt are editable at any time. Settings, counters and the waiting queue persist in the current DSH profile across restarts.
+Automatic recovery stops after at most 2 attempts by default and records why it gave up. Error recovery, interruption recovery, manual-stop recovery and subagent handling can be toggled separately, and the retry pacing and continuation prompt are editable at any time. Settings, counters and the waiting queue persist in the current DSH profile across restarts.
 
 ## The control panel at a glance
 
@@ -40,7 +40,9 @@ Automatic recovery stops after at most 3 attempts and records why it gave up. Er
 | **Counters and history** | See errors captured, interruptions captured, recoveries succeeded and continuations sent; inspect the waiting queue and recent events |
 | **Recover now / Clear history** | Operate from the UI instead of editing files |
 
-Defaults: error recovery on, unexpected-interruption recovery off, at most 3 automatic attempts, initial delay 2000 ms, max delay 30000 ms, and a 2500 ms post-startup delay. Settings, counters and queue are persisted in `.dsh-auto-recovery/state.json` inside the current DSH profile.
+Defaults: error recovery on, unexpected-interruption recovery off, at most 2 automatic attempts, initial delay 2000 ms, max delay 30000 ms, and a 2500 ms post-startup delay. Settings, counters and queue are persisted in `.dsh-auto-recovery/state.json` inside the current DSH profile.
+
+When upgrading from 0.1.5, untouched default settings move to the new limit of 2 automatically. A profile where you already customized the policy, prompt or retry limit keeps its existing values.
 
 ## Install: three steps and you are done
 
@@ -48,7 +50,7 @@ Defaults: error recovery on, unexpected-interruption recovery off, at most 3 aut
 
 No terminal, no Node.js/npm setup and no build step:
 
-1. Open the [v0.1.5 release](https://github.com/retbca-cyber/dsh-auto-recovery/releases/tag/v0.1.5) and download `dsh-auto-recovery-0.1.5-installer.zip` under **Assets**.
+1. Open the [v0.1.6 release](https://github.com/retbca-cyber/dsh-auto-recovery/releases/tag/v0.1.6) and download `dsh-auto-recovery-0.1.6-installer.zip` under **Assets**.
 2. Extract it, save your work, **quit DeepSeek Harness completely**, then double-click **`一键安装.cmd`**.
 3. When the window says the install succeeded, reopen DeepSeek Harness and open **Settings → Auto Recovery**.
 
@@ -57,12 +59,12 @@ The installer finds DeepSeek Harness, its profile and its bundled runtime automa
 ### Option 2: DSH marketplace or local package
 
 - Once listed, search for `dsh-auto-recovery` in the [DSH plugin marketplace](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin) and install it from there.
-- Or download the attached `dsh-auto-recovery-0.1.5.tgz` and use **Plugins → Install from file/local package** — no build step. Restart DSH, then open **Settings → Auto Recovery**.
+- Or download the attached `dsh-auto-recovery-0.1.6.tgz` and use **Plugins → Install from file/local package** — no build step. Restart DSH, then open **Settings → Auto Recovery**.
 
 ### Option 3: command line (after the npm release is available)
 
 ```sh
-dsh plugin add dsh-auto-recovery@0.1.5
+dsh plugin add dsh-auto-recovery@0.1.6
 ```
 
 Suggested first run:

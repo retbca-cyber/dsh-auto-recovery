@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.6
+
+- Lower the default maximum automatic recovery attempts from 3 to 2. On upgrade, an untouched version 1 settings block adopts the new default automatically; profiles with customized policy, prompt or retry values keep their choices.
+- Render structured recovery history in the panel's active language, so new entries stay readable in the English UI. Older entries keep their stored text as a fallback.
+- Add regression tests for the retry default, legacy-state migration, version synchronization and bilingual history copy.
+- Rebuild the one-click Windows installer and refresh the documented default values and release links for 0.1.6.
+
 ## 0.1.5
 
 - Keep automatic retries bounded by the configured attempt cap and record why recovery stopped.

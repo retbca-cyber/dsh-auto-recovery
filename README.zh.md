@@ -28,7 +28,7 @@
 
 ### 4. 每一次续跑，都由你说了算
 
-自动恢复最多尝试 3 次，到达上限就停下并记下原因，不会无限重发。报错恢复、意外中断恢复、手动停止恢复和子代理会话可以分别开关，重试节奏与续跑提示词也能随时调整。设置、统计与等待队列都保存在当前 DSH 配置档案，重启不丢。
+自动恢复默认最多尝试 2 次，到达上限就停下并记下原因，不会无限重发。报错恢复、意外中断恢复、手动停止恢复和子代理会话可以分别开关，重试节奏与续跑提示词也能随时调整。设置、统计与等待队列都保存在当前 DSH 配置档案，重启不丢。
 
 ## 一眼看懂的设置页
 
@@ -40,7 +40,9 @@
 | **统计与记录** | 查看已捕获错误、已捕获中断、恢复成功和已发续跑；查看等待队列与最近记录 |
 | **立即恢复 / 清空记录** | 不用改配置文件，直接在界面操作 |
 
-默认值：报错恢复开启，意外中断恢复关闭，最多自动恢复 3 次，首次等待 2000 ms，最长等待 30000 ms，启动后等待 2500 ms。设置、统计与队列保存在当前 DSH 配置档案的 `.dsh-auto-recovery/state.json`，重启不丢。
+默认值：报错恢复开启，意外中断恢复关闭，最多自动恢复 2 次，首次等待 2000 ms，最长等待 30000 ms，启动后等待 2500 ms。设置、统计与队列保存在当前 DSH 配置档案的 `.dsh-auto-recovery/state.json`，重启不丢。
+
+从 0.1.5 升级时，如果此前从未改动过任何设置，0.1.6 会自动采用新的 2 次默认值；已自定义过策略、提示词或重试次数的配置会保留原样。
 
 ## 安装：三步就能用
 
@@ -48,7 +50,7 @@
 
 不需要命令行，不需要安装 Node.js 或 npm，也不用自己构建：
 
-1. 打开 [v0.1.5 Release](https://github.com/retbca-cyber/dsh-auto-recovery/releases/tag/v0.1.5)，在 **Assets** 中下载 `dsh-auto-recovery-0.1.5-installer.zip`。
+1. 打开 [v0.1.6 Release](https://github.com/retbca-cyber/dsh-auto-recovery/releases/tag/v0.1.6)，在 **Assets** 中下载 `dsh-auto-recovery-0.1.6-installer.zip`。
 2. 解压后先保存工作，**完全退出 DeepSeek Harness**，再双击 **`一键安装.cmd`**。
 3. 窗口提示“安装成功”后，重新打开 DeepSeek Harness，进入 **设置 → 自动恢复**。
 
@@ -57,12 +59,12 @@
 ### 方式二：DSH 插件市场或本地包
 
 - 收录后，可在 DSH 的 [插件市场](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin) 搜索 `dsh-auto-recovery` 一键安装。
-- 也可以直接下载 `dsh-auto-recovery-0.1.5.tgz`，在 DSH 中打开 **插件 → 从文件/本地包安装**，选中压缩包即可，无需构建。安装后重启 DSH，进入 **设置 → 自动恢复**。
+- 也可以直接下载 `dsh-auto-recovery-0.1.6.tgz`，在 DSH 中打开 **插件 → 从文件/本地包安装**，选中压缩包即可，无需构建。安装后重启 DSH，进入 **设置 → 自动恢复**。
 
 ### 方式三：命令行（npm 发布后可用）
 
 ```sh
-dsh plugin add dsh-auto-recovery@0.1.5
+dsh plugin add dsh-auto-recovery@0.1.6
 ```
 
 首次使用建议：

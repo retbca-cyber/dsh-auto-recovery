@@ -1,4 +1,4 @@
-﻿dsh-auto-recovery 一键安装包
+dsh-auto-recovery 一键安装包
 ==============================
 
 报错、断线、意外退出？让没说完的话，接着说。
@@ -15,4 +15,4 @@
 如果安装器提示找不到 DSH：请先打开一次 DeepSeek Harness 桌面版再退出，然后重试。
 
 项目主页：https://github.com/retbca-cyber/dsh-auto-recovery
-最新版本：https://github.com/retbca-cyber/dsh-auto-recovery/releases/tag/v0.1.5
+最新版本：https://github.com/retbca-cyber/dsh-auto-recovery/releases/tag/v0.1.6

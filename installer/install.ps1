@@ -60,7 +60,7 @@ if ([string]::IsNullOrWhiteSpace($Tarball)) {
     }
 }
 if ([string]::IsNullOrWhiteSpace($Tarball)) {
-    Stop-Install '安装包里缺少 dsh-auto-recovery-0.1.5.tgz。请重新解压完整的安装包后再试。'
+    Stop-Install '安装包里缺少 dsh-auto-recovery-*.tgz。请重新解压完整的安装包后再试。'
 }
 if (-not (Test-Path -LiteralPath $Tarball)) {
     Stop-Install "找不到插件安装文件：$Tarball"
@@ -260,7 +260,7 @@ Say '接下来只需两步：' 'White'
 Say '  1. 重新打开 DeepSeek Harness。' 'White'
 Say '  2. 进入「设置 → 自动恢复」，确认开关已经打开。' 'White'
 Say ''
-Say '默认值：报错后自动恢复已开启，本回复最多尝试 3 次；意外中断后自动恢复默认关闭。' 'DarkGray'
+Say '默认值：报错后自动恢复已开启，每次故障最多尝试 2 次；意外中断后自动恢复默认关闭。' 'DarkGray'
 Say '如果同时在用官方 dsh-session-auto-resume，请只保留一个意外中断恢复负责方。' 'DarkGray'
 Say ''
 exit 0

@@ -90,3 +90,13 @@ test('client factory returns a mountable plugin and registers one settings secti
   cleanups[0]()
   assert.equal(disposed, true)
 })
+
+test('every structured server history message has Chinese and English UI copy', () => {
+  const server = fs.readFileSync(new URL('../lib/index.js', import.meta.url), 'utf8')
+  const keys = [...new Set([...server.matchAll(/'(history[A-Z][A-Za-z]+)'/g)].map(match => match[1]))]
+  assert.ok(keys.length >= 13)
+  for (const key of keys) {
+    const occurrences = source.split(`${key}:`).length - 1
+    assert.equal(occurrences, 2, `${key} should exist in both TEXT.zh and TEXT.en`)
+  }
+})

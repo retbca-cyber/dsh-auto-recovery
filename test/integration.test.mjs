@@ -19,6 +19,7 @@ import plugin from '../lib/index.js'
 import {
   DEFAULT_SETTINGS,
   PLUGIN_VERSION,
+  STATE_VERSION,
   createInitialState,
 } from '../lib/core.js'
 
@@ -564,5 +565,5 @@ test('disabling at runtime cancels queued work and disposal removes routes and t
   await h.dispose()
   assert.equal(h.routes.size, 0)
   assert.equal(h.disposedRoutes.length, 4)
-  assert.equal(readState(h.stateFile).version, 1)
+  assert.equal(readState(h.stateFile).version, STATE_VERSION)
 })

@@ -1,7 +1,7 @@
 {
   "name": "dsh-auto-recovery",
   "version": "0.1.5",
-  "description": "别让一句报错清空一场好对话：DSH 对话自动恢复插件，报错或意外中断后自动续跑，指数退避、次数上限、恢复成功次数归零，附可视化设置面板。",
+  "description": "别让一句报错清空一场好对话：DSH 对话自动恢复插件，报错或意外中断后自动续跑，指数退避、次数上限，先核对已有结果再继续，附可视化设置面板。",
   "type": "module",
   "main": "lib/index.js",
   "icon": "assets/icon.svg",
@@ -30,7 +30,8 @@
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "check": "node --check lib/index.js && node --check lib/core.js && node --check client/client.js && node --test test/*.test.mjs",
-    "pack:dry": "npm pack --dry-run"
+    "pack:dry": "npm pack --dry-run",
+    "pack:installer": "node installer/build-installer.mjs"
   },
   "dsh": {
     "bundle": {
@@ -66,6 +67,7 @@
     "assets",
     "client",
     "docs",
+    "installer",
     "lib",
     "cordis.patch.yml",
     "CHANGELOG.md",

@@ -72,10 +72,11 @@ const assetName = `${repoName}-${version}.tgz`
 console.log(`GitHub account: ${owner}; target repository: ${repoUrl}`)
 
 let repo = await exists(repoApi)
+const repoDescription = '别让一句报错，清空一场好对话。为 DeepSeek Harness 打造的对话自动恢复插件：报错、断线、意外退出后自动续跑，指数退避与次数上限；先核对再继续，避免重复操作，附可视化设置面板。'
 if (!repo) {
   repo = (await github('POST', '/user/repos', {
     name: repoName,
-    description: 'DSH plugin: Error? Interrupted? Let it recover. Auto-resume conversations with capped backoff, reset-on-success budgets and a visual control panel.',
+    description: repoDescription,
     homepage: '',
     private: false,
     has_issues: true,
@@ -84,7 +85,8 @@ if (!repo) {
   })).data
   console.log(`Created ${repoUrl}`)
 } else {
-  console.log('Repository already exists.')
+  repo = (await github('PATCH', repoApi, { description: repoDescription })).data
+  console.log('Repository already exists; refreshed description.')
 }
 
 const rootContents = await github('GET', `${repoApi}/contents/`, undefined, [404])
@@ -139,23 +141,28 @@ if (!release) {
   release = (await github('POST', `${repoApi}/releases`, {
     tag_name: tag,
     target_commitish: repo.default_branch || 'main',
-    name: `${repoName} ${tag} — Error? Interrupted? Let it recover.`,
+    name: `${repoName} ${tag} — 报错、断线、意外退出，让对话自己接着说`,
     body: [
-      'Automatic conversation recovery for DeepSeek Harness — with a visual control panel.',
+      '### 别让一句报错，清空一场好对话',
       '',
-      '### Highlights',
+      '**dsh-auto-recovery** 为 DeepSeek Harness 打造：报错或意外中断后自动续跑，带指数退避、次数上限、先核对后继续，以及一个中英双语可视化面板。',
       '',
-      '- Resumes a turn after an `error`, using exponential backoff and a configurable attempt cap.',
-      '- Opt-in recovery after unexpected interruptions (crash, restart, dropped connection, hook). Manual stops stay stopped unless explicitly allowed.',
-      '- Reset-on-success: a completed recovered turn clears the retry counter, so the next independent interruption starts again at attempt 1.',
-      '- Continuation prompts ask the model to verify existing results and interrupted tool calls before continuing.',
-      '- Bilingual settings page with policies, retry pacing, prompt editor, queue, history, stats, recover-now and reset.',
+      '### 亮点',
       '',
-      '### Install',
+      '- 报错后按指数退避自动续跑，可配置最大尝试次数，不会无限重发。',
+      '- 可选意外中断恢复：崩溃、重启、断连或 hook 中断后接回未完成的对话；手动停止默认保持停止。',
+      '- 续跑前先核对已有结果和中断前工具调用的真实状态，只继续未完成的部分。',
+      '- 可视化设置页：总开关、恢复策略、重试节奏、提示词、等待队列、最近记录、立即恢复。',
       '',
-      'Download the tarball below, then in DSH open **Plugins → Install from file / local package** and select it. Restart DSH and open **Settings → Auto Recovery**.',
+      '### 一键安装（推荐）',
       '',
-      'Requires DSH `>=0.2.3-alpha.1` and Node `>=22`.',
+      `1. 先完全退出 DeepSeek Harness。`,
+      `2. 下载 \`${repoName}-${version}-installer.zip\`，解压并双击 \`一键安装.cmd\`。`,
+      '3. 按窗口提示完成，重新打开 DeepSeek Harness，进入 **设置 → 自动恢复**。',
+      '',
+      `也可以下载 \`${assetName}\`，在 DSH 中打开 **插件 → 从文件/本地包安装**；市场收录后可直接在插件市场搜索 \`${repoName}\` 安装。`,
+      '',
+      '需要 DSH `>=0.2.3-alpha.1` 与 Node `>=22`。',
       '',
       `Full changelog: [CHANGELOG.md](https://github.com/${owner}/${repoName}/blob/${repo.default_branch || 'main'}/CHANGELOG.md)`,
     ].join('\n'),
@@ -163,21 +170,31 @@ if (!release) {
   console.log(`Created release ${tag}`)
 }
 const assets = (await github('GET', `${repoApi}/releases/${release.id}/assets`)).data
-if (!Array.isArray(assets) || !assets.some(asset => asset.name === assetName)) {
-  const uploadUrl = `https://uploads.github.com/repos/${owner}/${repoName}/releases/${release.id}/assets?name=${encodeURIComponent(assetName)}`
+const installerName = `${repoName}-${version}-installer.zip`
+const installerPath = path.join(root, 'dist', installerName)
+const releaseAssets = [
+  { name: assetName, file: tarballPath, type: 'application/gzip' },
+  { name: installerName, file: installerPath, type: 'application/zip' },
+]
+for (const item of releaseAssets) {
+  if (!fs.existsSync(item.file)) {
+    throw new Error(`Missing release asset: ${item.file}. Run pnpm pack and pnpm run pack:installer first.`)
+  }
+  if (Array.isArray(assets) && assets.some(asset => asset.name === item.name)) continue
+  const uploadUrl = `https://uploads.github.com/repos/${owner}/${repoName}/releases/${release.id}/assets?name=${encodeURIComponent(item.name)}`
   const response = await fetch(uploadUrl, {
     method: 'POST',
     headers: {
       accept: 'application/vnd.github+json',
       authorization: `Bearer ${token}`,
-      'content-type': 'application/gzip',
+      'content-type': item.type,
       'user-agent': 'dsh-auto-recovery-publisher',
       'x-github-api-version': '2022-11-28',
     },
-    body: fs.readFileSync(tarballPath),
+    body: fs.readFileSync(item.file),
   })
   if (!response.ok) throw new Error(`Upload release asset -> ${response.status}: ${await response.text()}`)
-  console.log(`Uploaded release asset ${assetName}`)
+  console.log(`Uploaded release asset ${item.name}`)
 }
 
 const ageHours = (Date.now() - Date.parse(repo.created_at)) / 3600000
@@ -211,8 +228,8 @@ const entry = [
   `name: ${owner}/${repoName}`,
   'category: workflow',
   'description:',
-  '  en: Resumes DSH conversations after errors or unexpected interruptions with capped backoff retries, reset-on-success budgets and a visual settings page.',
-  '  zh: 在对话因报错或意外中断时按退避与次数上限自动续跑，恢复成功后重置次数，并提供可视化设置页面。',
+  '  en: Let a good conversation survive an error. Auto-resume DSH turns after failures or unexpected interruptions with capped backoff, verify-first safeguards and a visual control panel.',
+  '  zh: 别让一句报错清空一场好对话。报错或意外中断后自动续跑，指数退避、次数上限；先核对已有结果再继续，避免重做与重复操作，并配有可视化设置面板。',
   `icon: https://raw.githubusercontent.com/${owner}/${repoName}/main/assets/icon-180.png`,
   `tarball: https://github.com/${owner}/${repoName}/releases/download/${tag}/${assetName}`,
   '',
@@ -232,34 +249,33 @@ const existingPrs = await github('GET', `/repos/${upstream}/pulls?state=open&hea
 let pr = Array.isArray(existingPrs.data) ? existingPrs.data[0] : undefined
 if (!pr) {
   const body = [
-    `Adds **${repoName}** — *Error? Interrupted? Let it recover.*`,
+    '## 别让一句报错，清空一场好对话',
     '',
-    'A recovery layer for DeepSeek Harness conversations: when a turn ends with an error — or, once opted in, is cut off by a crash, restart, dropped connection or hook — it waits for the session to settle and sends a continuation prompt.',
+    '思路正顺、代码改到一半、长任务还在跑——一行红色报错，或一次意外退出，整段对话就停在了那里。',
     '',
-    '**What it does**',
+    `**${repoName}** 是为 DeepSeek Harness（DSH）打造的对话自动恢复插件。它会等会话稳定，再把对话接回正轨；不是机械重发，而是先让模型核对已有结果和中断前工具调用的真实状态，只继续没完成的部分。`,
     '',
-    '- Error recovery with exponential backoff and a configurable attempt cap.',
-    '- Opt-in recovery after unexpected interruptions (host restart, crash, dropped connection, hook); manual stops stay stopped unless explicitly allowed.',
-    '- Reset-on-success: the retry counter clears when a recovered turn completes, so the next independent interruption starts again at attempt 1 while a persistent failure still shares the cap.',
-    '- Continuation prompts ask the model to verify existing results and interrupted tool calls before continuing; completed turns, `max-tokens`, `blocked`, parent cancellation and new real user messages cancel or supersede queued recoveries.',
-    '- Visual, bilingual settings page (master switch, policies, retry pacing, prompt editor, pending queue, recent history, stats, recover-now and reset).',
-    '- Persistent state per DSH profile, subagent-aware handling, owner-only HTTP routes and no telemetry.',
+    '### 为什么值得装',
     '',
-    '**Verification**',
+    '- **报错，不再打断思路**：按指数退避自动续跑，可设置最大尝试次数。',
+    '- **意外退出，也能把上下文接回来**：崩溃、重启、断连或 hook 中断后，未完成的对话会在宿主恢复后继续；默认关闭。',
+    '- **会接着做，但不会鲁莽重做**：先核对已有结果与工具调用的真实状态，只继续未完成的部分。',
+    '- **看得见，也管得住**：总开关、恢复策略、退避节奏、提示词、等待队列、最近记录与立即恢复，都在中英双语设置面板里。',
+    '- **数据留在本机**：不内置遥测，恢复接口仅允许本机所有者访问。',
     '',
-    '- 27/27 tests pass against the real Cordis DI container, including retry cap, reset-on-success, terminal-state handling, crash recovery and route teardown.',
-    '- Settings page verified in a real DSH Web host (save, refresh persistence, toggles, Chinese/English switch).',
+    '### 安装',
     '',
-    '**Submission checklist**',
+    `- 下载 [一键安装包](https://github.com/${owner}/${repoName}/releases/download/${tag}/${repoName}-${version}-installer.zip)，解压后双击 \`一键安装.cmd\`。`,
+    `- 或在 DSH 中打开 **插件 → 从文件/本地包安装**，选择 [dsh-auto-recovery-${version}.tgz](https://github.com/${owner}/${repoName}/releases/download/${tag}/${assetName})。`,
     '',
-    '- `package.json` declares `dsh.bundle` and `dsh.client`; entry file follows the `owner__repo.yml` naming.',
-    '- Source repository is public, carries the `dsh-plugin` topic, and includes an MIT license, bilingual READMEs and a screenshot.',
-    '- Icon and description are provided in both languages.',
+    '### 验证',
     '',
-    'Happy to adjust metadata or code based on review feedback.',
+    '- 27 项自动测试全部通过：设置校验、状态修复、退避、重试上限、客户端注册与集成流程。',
+    '- 一键安装器已在隔离的 DSH 配置档案中完成安装、启用 bundle 与结果校验。',
+    '- 源码与完整说明：https://github.com/retbca-cyber/dsh-auto-recovery',
   ].join('\n')
   const created = await github('POST', `/repos/${upstream}/pulls`, {
-    title: `Add ${repoName}: Error? Interrupted? Let it recover.`,
+    title: `新增 ${repoName}：报错、断线、意外退出，让对话自己接着说`,
     head: `${owner}:${branch}`,
     base: 'main',
     body,

@@ -4,11 +4,11 @@ DSH 插件市场（dshmarket / awesome-dsh-plugin）的收录方式是向公共�
 
 当前包已经包含 `dsh.bundle` 与 `cordis.patch.yml`，可以直接从仓库源码安装，不需要构建步骤。
 
-当前发布状态：源码已上传到 [retbca-cyber/dsh-auto-recovery](https://github.com/retbca-cyber/dsh-auto-recovery)，`v0.1.5` Release 与安装包已发布；市场收录 PR 见 [awesome-dsh-plugin#28300](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/28300)，CI 通过后等待维护者合并。
+当前发布状态：源码已上传到 [retbca-cyber/dsh-auto-recovery](https://github.com/retbca-cyber/dsh-auto-recovery)，`v0.1.5` Release、插件安装包与一键安装包已发布；市场收录 PR 见 [awesome-dsh-plugin#28300](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/28300)，CI 通过后等待维护者合并。
 
 ## 0. 一键自动发布（需要你的 GitHub 写权限）
 
-`publish-github.mjs` 会通过 GitHub REST API 完成：创建公开仓库、上传源码并写入 `repository` / `homepage` / `bugs` 字段、设置 `dsh-plugin` 等 topic、创建 `v0.1.5` Release 并上传预打包 tarball、Fork 市场目录、新增条目分支并向上游提交 PR。需要本机能够访问 `api.github.com`。
+`publish-github.mjs` 会通过 GitHub REST API 完成：创建公开仓库、上传源码并写入 `repository` / `homepage` / `bugs` 字段、设置 `dsh-plugin` 等 topic、创建 `v0.1.5` Release 并上传预打包 tarball 与一键安装包、Fork 市场目录、新增条目分支并向上游提交 PR。需要本机能够访问 `api.github.com`。
 
 1. 在 GitHub 创建一个 Classic PAT，勾选 `public_repo`（或 `repo`）。不要使用他人的 token，也不要把 token 写进仓库。
 2. 在项目根目录执行（`GITHUB_TOKEN` 只在当前终端会话中设置）：

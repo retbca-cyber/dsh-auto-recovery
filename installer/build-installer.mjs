@@ -21,6 +21,7 @@ const version = manifest.version
 const tarballName = `dsh-auto-recovery-${version}.tgz`
 const tarballPath = path.join(root, 'dist', tarballName)
 const outputPath = path.join(root, 'dist', `dsh-auto-recovery-${version}-installer.zip`)
+const tempOutputPath = path.join(path.dirname(outputPath), `.${path.basename(outputPath)}.${process.pid}.${Date.now()}.tmp.zip`)
 
 if (!fs.existsSync(tarballPath)) {
   throw new Error(`Missing ${tarballPath}. Run pnpm pack --pack-destination dist first.`)
@@ -41,8 +42,9 @@ try {
   }
 
   fs.mkdirSync(path.dirname(outputPath), { recursive: true })
+  fs.rmSync(tempOutputPath, { force: true })
   const psQuote = value => `'${String(value).replaceAll("'", "''")}'`
-  const script = `$ErrorActionPreference='Stop'; Compress-Archive -Path ${psQuote(path.join(staging, '*'))} -DestinationPath ${psQuote(outputPath)} -Force`
+  const script = `$ErrorActionPreference='Stop'; Compress-Archive -Path ${psQuote(path.join(staging, '*'))} -DestinationPath ${psQuote(tempOutputPath)} -Force`
   const result = spawnSync('powershell.exe', ['-NoLogo', '-NoProfile', '-Command', script], {
     encoding: 'utf8',
     windowsHide: true,
@@ -50,9 +52,15 @@ try {
   if (result.status !== 0) {
     throw new Error(`Compress-Archive failed: ${result.stderr || result.stdout}`)
   }
-  if (!fs.existsSync(outputPath)) {
-    throw new Error(`Compress-Archive reported success but did not create ${outputPath}: ${result.stderr || result.stdout}`)
+  if (!fs.existsSync(tempOutputPath)) {
+    throw new Error(`Compress-Archive reported success but did not create ${tempOutputPath}: ${result.stderr || result.stdout}`)
   }
+  if (fs.statSync(tempOutputPath).size === 0) {
+    throw new Error(`Compress-Archive produced an empty archive: ${tempOutputPath}`)
+  }
+  // Publish only a complete archive; the previous release file stays intact if
+  // compression or the size check above fails.
+  fs.renameSync(tempOutputPath, outputPath)
 
   const bytes = fs.readFileSync(outputPath)
   const sha256 = crypto.createHash('sha256').update(bytes).digest('hex')
@@ -61,4 +69,5 @@ try {
   console.log(`sha256=${sha256}`)
 } finally {
   fs.rmSync(staging, { recursive: true, force: true })
+  fs.rmSync(tempOutputPath, { force: true })
 }

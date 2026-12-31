@@ -4,13 +4,13 @@ DSH 插件市场（dshmarket / awesome-dsh-plugin）的收录方式是向公共�
 
 当前包已经包含 `dsh.bundle` 与 `cordis.patch.yml`，可以直接从仓库源码安装，不需要构建步骤。
 
-当前发布状态：`v0.1.7` 为最新版本（本地已通过测试并打包），市场收录 PR 见 [awesome-dsh-plugin#28300](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/28300)；早期版本为 `v0.1.5`、`v0.1.6`。
+当前源码版本：`0.1.8`。市场收录通过公共目录 PR 完成，已有提交见 [awesome-dsh-plugin#28300](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/28300)；早期发布版本为 `v0.1.5`、`v0.1.6`、`v0.1.7`。
 
 ## 0. 一键自动发布（需要你的 GitHub 写权限）
 
-`publish-github.mjs` 会通过 GitHub REST API 完成：创建公开仓库、上传源码并写入 `repository` / `homepage` / `bugs` 字段、设置 `dsh-plugin` 等 topic、创建 `v0.1.7` Release 并上传预打包 tarball 与一键安装包（按 SHA-256 比对，内容变化才替换）、Fork 市场目录、新增条目分支并向上游提交 PR。支持 `--dry-run` 只预览、`--skip-catalog` 只发仓库与 Release；源码通过 Git Data API 按二进制安全方式增量提交。需要本机能够访问 `api.github.com`。
+`publish-github.mjs` 会通过 GitHub REST API 完成：按 `git ls-files` 读取 Git 跟踪的源码（正式发布前要求工作区没有未提交的修改或未跟踪的新文件，先 `git add` 并提交）、上传源码并设置 `dsh-plugin` 等 topic、创建当前版本的 Release、上传 tarball 与一键安装包。附件先在发布端计算 SHA-256，上传后再下载回读并逐字节校验；替换旧附件时保留备份名，新附件校验通过后才删除备份。仓库创建满 24 小时后，脚本会同步市场 fork 的提交分支，新建或刷新上游 PR；未满 24 小时则自动跳过市场步骤。支持 `--dry-run` 只预览（没有 token 也能读取公开远端信息）、`--skip-catalog` 只发仓库与 Release。需要本机能够访问 `api.github.com`，并确保 `git` 在 `PATH` 中。
 
-1. 在 GitHub 创建一个 Classic PAT，勾选 `public_repo`（或 `repo`）。不要使用他人的 token，也不要把 token 写进仓库。
+1. 在 GitHub 创建一个 Classic PAT，勾选 `public_repo`（或 `repo`）；也可以使用对目标仓库与市场 fork 具有 Contents、Releases、Pull requests 写权限的 fine-grained token。不要使用他人的 token，也不要把 token 写进仓库。
 2. 在项目根目录执行（`GITHUB_TOKEN` 只在当前终端会话中设置）：
 
 ```powershell
@@ -21,11 +21,11 @@ node marketplace/publish-github.mjs
 如果系统 PATH 中没有 `node`，使用 DSH 自带的运行时：
 
 ```powershell
-$node = 'C:\Users\Administrator\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe'
-& $node marketplace/publish-github.mjs
+$node = Join-Path $env:USERPROFILE '.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe'
+& $node marketplace/publish-github.mjs --dry-run
 ```
 
-脚本结束时会打印源码仓库地址和 PR 地址。若仓库创建未满 24 小时，市场 CI 的仓库年龄检查会暂不通过；PR 保留即可，满足条件后重新运行检查。以下第 1–3 步是等价的手动流程。
+脚本结束时会打印源码仓库地址和 PR 地址。若仓库创建未满 24 小时，脚本会先完成仓库与 Release，再跳过市场步骤；等满 24 小时后重新运行即可刷新条目与 PR。以下第 1–3 步是等价的手动流程。
 
 ## 1. 发布源码仓库
 
@@ -48,7 +48,7 @@ Fork `awesome-dsh-plugin/awesome-dsh-plugin`，`entry.template.yml` 已填入实
 data/plugins/retbca-cyber__dsh-auto-recovery.yml
 ```
 
-条目包含中文简介、市场卡片位图 `assets/icon-180.png`，以及指向 `v0.1.7` Release 附件的 `tarball`。只改这一个文件，然后向上游 `main` 提交 PR。CI 会自动检查 manifest、仓库年龄、条目格式并生成 README；维护者审核代码和描述后合并，网站随后自动上线。
+条目包含中文简介、市场卡片位图 `assets/icon-180.png`，以及指向 `v0.1.8` Release 附件的 `tarball`。只改这一个文件，然后向上游 `main` 提交 PR。CI 会自动检查 manifest、仓库年龄、条目格式并生成 README；维护者审核代码和描述后合并，网站随后自动上线。
 
 参考：[官方投稿指南](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/contributing.md)
 
@@ -58,4 +58,4 @@ data/plugins/retbca-cyber__dsh-auto-recovery.yml
 npm publish --access public
 ```
 
-发布后确认 `https://registry.npmjs.org/dsh-auto-recovery` 的 `dist-tags.latest` 为 `0.1.7`，且 `dist.tarball` 可下载，再通知市场。若仓库挂载 GitHub Release，可把预先打包的 `dsh-auto-recovery-0.1.7.tgz` 上传为附件。
+发布后确认 `https://registry.npmjs.org/dsh-auto-recovery` 的 `dist-tags.latest` 为 `0.1.8`，且 `dist.tarball` 可下载，再通知市场。若仓库挂载 GitHub Release，可把预先打包的 `dsh-auto-recovery-0.1.8.tgz` 上传为附件。

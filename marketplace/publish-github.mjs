@@ -12,6 +12,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
+import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
 const args = new Set(process.argv.slice(2))
@@ -19,9 +20,9 @@ const dryRun = args.has('--dry-run')
 const skipCatalog = args.has('--skip-catalog')
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const token = process.env.GITHUB_TOKEN
-if (!token) {
-  console.error('Missing GITHUB_TOKEN. Create a classic PAT with public_repo scope, then rerun.')
+const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN
+if (!token && !dryRun) {
+  console.error('Missing GITHUB_TOKEN (or GH_TOKEN). Create a classic PAT with public_repo scope, then rerun.')
   process.exit(1)
 }
 const repoName = 'dsh-auto-recovery'
@@ -36,8 +37,7 @@ function backoff (attempt) {
 }
 
 /** fetch with retry for network errors, 429, secondary rate limits and 5xx. */
-async function request (method, url, { headers = {}, body, allow = [] } = {}) {
-  const maxAttempts = 6
+async function request (method, url, { headers = {}, body, allow = [], binary = false, maxAttempts = 6 } = {}) {
   for (let attempt = 1; ; attempt += 1) {
     let response
     try {
@@ -45,7 +45,7 @@ async function request (method, url, { headers = {}, body, allow = [] } = {}) {
         method,
         headers: {
           accept: 'application/vnd.github+json',
-          authorization: `Bearer ${token}`,
+          ...(token ? { authorization: `Bearer ${token}` } : {}),
           'user-agent': 'dsh-auto-recovery-publisher',
           'x-github-api-version': '2022-11-28',
           ...headers,
@@ -57,6 +57,9 @@ async function request (method, url, { headers = {}, body, allow = [] } = {}) {
       console.log(`  retrying ${method} ${url} after network error (attempt ${attempt})`)
       await sleep(backoff(attempt))
       continue
+    }
+    if ((response.ok || allow.includes(response.status)) && binary) {
+      return { response, buffer: Buffer.from(await response.arrayBuffer()) }
     }
     const text = await response.text()
     if (response.ok || allow.includes(response.status)) return { response, text }
@@ -92,21 +95,39 @@ async function exists (route) {
   return result.status === 200 ? result.data : null
 }
 
-function walk (dir, out = []) {
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (['node_modules', 'dist', '.git', '.dsh-auto-recovery'].includes(entry.name)) continue
-    const absolute = path.join(dir, entry.name)
-    if (entry.isDirectory()) walk(absolute, out)
-    else if (entry.isFile()) out.push(absolute)
-  }
-  return out
+function git (args) {
+  const result = spawnSync(process.env.GIT_BIN || 'git', args, {
+    cwd: root,
+    encoding: 'utf8',
+    windowsHide: true,
+    maxBuffer: 16 * 1024 * 1024,
+  })
+  if (result.error) throw new Error(`git ${args.join(' ')} failed: ${result.error.message}. Ensure Git is installed and available on PATH.`)
+  if (result.status !== 0) throw new Error(`git ${args.join(' ')} failed: ${result.stderr || result.stdout}`)
+  return result.stdout
+}
+
+/** Source of truth is the Git index, never a directory walk with its own ignore list. */
+function trackedFiles () {
+  const paths = git(['ls-files', '-z']).split('\0').filter(Boolean)
+  if (paths.length === 0) throw new Error('git ls-files returned no tracked files.')
+  return paths.map(relative => {
+    const parts = relative.split('/')
+    if (path.isAbsolute(relative) || parts.includes('..')) {
+      throw new Error(`Refusing unsafe tracked path: ${relative}`)
+    }
+    const absolute = path.join(root, ...parts)
+    const stat = fs.statSync(absolute)
+    if (!stat.isFile()) throw new Error(`Tracked entry is not a regular file: ${relative}`)
+    return absolute
+  })
 }
 
 const blobSha = buffer => crypto.createHash('sha1').update(`blob ${buffer.length}\0`).update(buffer).digest('hex')
 const sha256 = buffer => crypto.createHash('sha256').update(buffer).digest('hex')
 
-const me = (await github('GET', '/user')).data
-const owner = process.env.GITHUB_OWNER || me.login
+const me = token ? (await github('GET', '/user')).data : null
+const owner = process.env.GITHUB_OWNER || me?.login || 'retbca-cyber'
 if (!owner) throw new Error('Could not determine GitHub login; set GITHUB_OWNER.')
 const repoUrl = `https://github.com/${owner}/${repoName}`
 const repoApi = `/repos/${owner}/${repoName}`
@@ -151,22 +172,21 @@ if (dryRun) {
 // ---------------------------------------------------------------------------
 
 function sourceFiles () {
-  return walk(root).map(absolute => {
+  return trackedFiles().map(absolute => {
     const relative = path.relative(root, absolute).replaceAll('\\', '/')
-    let buffer = fs.readFileSync(absolute)
-    if (relative === 'package.json') {
-      const copy = JSON.parse(buffer.toString('utf8'))
-      copy.repository = { type: 'git', url: `${repoUrl}.git` }
-      copy.homepage = `${repoUrl}#readme`
-      copy.bugs = { url: `${repoUrl}/issues` }
-      buffer = Buffer.from(`${JSON.stringify(copy, null, 2)}\n`, 'utf8')
-    }
+    const buffer = fs.readFileSync(absolute)
     // Raw bytes for everything else: images, archives and line endings survive.
     return { relative, buffer, sha: blobSha(buffer) }
   })
 }
 
 async function syncSource () {
+  if (!dryRun) {
+    const dirty = git(['status', '--porcelain'])
+    if (dirty.trim()) {
+      throw new Error('Working tree is not clean. Add and commit all changes (including new files) before publishing so the release matches a reproducible commit.')
+    }
+  }
   const files = sourceFiles()
   const branch = repo.default_branch || 'main'
   const ref = await exists(`${repoApi}/git/ref/heads/${encodeURIComponent(branch)}`)
@@ -280,31 +300,123 @@ const releaseAssets = [
   { name: assetName, file: tarballPath, type: 'application/gzip' },
   { name: installerName, file: installerPath, type: 'application/zip' },
 ]
-if (dryRun) {
-  for (const item of releaseAssets) console.log(`[dry-run] would upload ${item.name} (${fs.statSync(item.file).size} bytes)`)
-} else {
-  if (!release) release = (await github('GET', `${repoApi}/releases/tags/${encodeURIComponent(tag)}`)).data
-  const assets = (await github('GET', `${repoApi}/releases/${release.id}/assets?per_page=100`)).data
-  for (const item of releaseAssets) {
-    const buffer = fs.readFileSync(item.file)
-    const digest = `sha256:${sha256(buffer)}`
-    const existing = Array.isArray(assets) ? assets.find(asset => asset.name === item.name) : undefined
-    if (existing) {
-      const same = existing.digest ? existing.digest === digest : existing.size === buffer.length
-      if (same) {
-        console.log(`Release asset ${item.name} already matches (${buffer.length} bytes); skipping.`)
-        continue
-      }
-      console.log(`Replacing outdated release asset ${item.name} (${existing.size} -> ${buffer.length} bytes).`)
-      await github('DELETE', `${repoApi}/releases/assets/${existing.id}`)
+
+const assetApi = id => `${api}${repoApi}/releases/assets/${id}`
+
+async function listReleaseAssets (releaseId) {
+  const assets = (await github('GET', `${repoApi}/releases/${releaseId}/assets?per_page=100`)).data
+  return Array.isArray(assets) ? assets : []
+}
+
+async function downloadAsset (assetId) {
+  const { buffer } = await request('GET', assetApi(assetId), {
+    headers: { accept: 'application/octet-stream' },
+    binary: true,
+  })
+  return buffer
+}
+
+async function verifyAsset (assetId, item, localBuffer) {
+  let metadata
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    metadata = (await github('GET', assetApi(assetId))).data
+    if (metadata?.state === 'uploaded') break
+    if (metadata?.state && !['starter', 'processing'].includes(metadata.state)) {
+      throw new Error(`Release asset ${item.name} entered unexpected state: ${metadata.state}`)
     }
-    const uploadUrl = `https://uploads.github.com/repos/${owner}/${repoName}/releases/${release.id}/assets?name=${encodeURIComponent(item.name)}`
-    const { response } = await request('POST', uploadUrl, {
+    await sleep(1000)
+  }
+  if (metadata?.state !== 'uploaded') throw new Error(`Release asset ${item.name} was not uploaded in time.`)
+  if (metadata.name !== item.name) throw new Error(`Release asset name mismatch: ${metadata.name} != ${item.name}`)
+  if (metadata.size !== localBuffer.length) {
+    throw new Error(`Release asset ${item.name} size mismatch: remote ${metadata.size} != local ${localBuffer.length}`)
+  }
+  const remoteBuffer = await downloadAsset(assetId)
+  const localDigest = sha256(localBuffer)
+  const remoteDigest = sha256(remoteBuffer)
+  if (remoteBuffer.length !== localBuffer.length || remoteDigest !== localDigest) {
+    throw new Error(`Release asset ${item.name} content mismatch: remote sha256:${remoteDigest} != local sha256:${localDigest}`)
+  }
+  if (metadata.digest && metadata.digest !== `sha256:${localDigest}`) {
+    throw new Error(`Release asset ${item.name} metadata digest mismatch: ${metadata.digest} != sha256:${localDigest}`)
+  }
+  console.log(`Verified ${item.name}: ${localBuffer.length} bytes, sha256:${localDigest}`)
+  return localDigest
+}
+
+async function uploadAsset (releaseId, item, buffer) {
+  const uploadUrl = `https://uploads.github.com/repos/${owner}/${repoName}/releases/${releaseId}/assets?name=${encodeURIComponent(item.name)}`
+  try {
+    // Uploads are not idempotent. Do not blindly retry a POST that may already
+    // have created the asset; reconcile by name first if the request fails.
+    const { text } = await request('POST', uploadUrl, {
       headers: { 'content-type': item.type },
       body: buffer,
+      maxAttempts: 1,
     })
-    if (!response.ok) throw new Error(`Upload release asset -> ${response.status}`)
-    console.log(`Uploaded release asset ${item.name} (${buffer.length} bytes)`)
+    const uploaded = text ? JSON.parse(text) : null
+    if (uploaded?.id) return uploaded
+  } catch (error) {
+    const created = (await listReleaseAssets(releaseId)).find(asset => asset.name === item.name)
+    if (created?.id) return created
+    throw error
+  }
+  const created = (await listReleaseAssets(releaseId)).find(asset => asset.name === item.name)
+  if (!created?.id) throw new Error(`Upload of ${item.name} returned no asset id.`)
+  return created
+}
+
+if (dryRun) {
+  for (const item of releaseAssets) {
+    const buffer = fs.readFileSync(item.file)
+    console.log(`[dry-run] would upload ${item.name} (${buffer.length} bytes, sha256:${sha256(buffer)})`)
+  }
+} else {
+  if (!release) release = (await github('GET', `${repoApi}/releases/tags/${encodeURIComponent(tag)}`)).data
+  const assets = await listReleaseAssets(release.id)
+  for (const item of releaseAssets) {
+    const buffer = fs.readFileSync(item.file)
+    const existing = Array.isArray(assets) ? assets.find(asset => asset.name === item.name) : undefined
+    if (existing) {
+      const remoteBuffer = await downloadAsset(existing.id)
+      if (remoteBuffer.length === buffer.length && sha256(remoteBuffer) === sha256(buffer)) {
+        await verifyAsset(existing.id, item, buffer)
+        console.log(`Release asset ${item.name} already matches; skipping upload.`)
+        continue
+      }
+    }
+
+    let backup
+    if (existing) {
+      // Never delete the only good copy before the replacement exists and has
+      // been downloaded back and hashed. Keep the old asset under a backup
+      // name until the new one verifies.
+      backup = { id: existing.id, name: `${item.name}.old-${Date.now()}` }
+      await github('PATCH', assetApi(existing.id), { name: backup.name })
+      console.log(`Renamed outdated release asset ${item.name} to ${backup.name} while replacing it.`)
+    }
+
+    let uploaded
+    try {
+      uploaded = await uploadAsset(release.id, item, buffer)
+      await verifyAsset(uploaded.id, item, buffer)
+    } catch (error) {
+      if (uploaded?.id) {
+        try { await github('DELETE', assetApi(uploaded.id)) } catch { /* preserve the original error */ }
+      }
+      if (backup) {
+        try { await github('PATCH', assetApi(backup.id), { name: item.name }) } catch { /* report original error */ }
+      }
+      throw error
+    }
+    console.log(`Uploaded and verified ${item.name} (${buffer.length} bytes).`)
+    if (backup) {
+      try {
+        await github('DELETE', assetApi(backup.id))
+      } catch (error) {
+        console.warn(`WARNING: verified ${item.name}, but could not delete backup asset ${backup.name}: ${error.message}`)
+      }
+    }
   }
 }
 
@@ -315,6 +427,11 @@ console.log(repo.created_at
 
 if (skipCatalog) {
   console.log('Catalog step skipped (--skip-catalog).')
+  process.exit(0)
+}
+if (!repo.created_at || ageHours < 24) {
+  const readyAt = repo.created_at ? new Date(Date.parse(repo.created_at) + 86400000).toISOString() : 'unknown'
+  console.log(`Catalog gate not met (repository age ${ageHours.toFixed(2)} hours < 24). Skipping the catalog fork/PR; rerun after ${readyAt}.`)
   process.exit(0)
 }
 if (dryRun) {
@@ -344,7 +461,14 @@ const existingBranch = await exists(`${forkApi}${branchRef}`)
 if (!existingBranch) {
   await github('POST', `${forkApi}/git/refs`, { ref: `refs/heads/${branch}`, sha: upstreamMain })
 } else {
-  console.log('Submission branch already exists on the fork; updating it.')
+  if (existingBranch.object?.sha !== upstreamMain) {
+    // This branch is dedicated to the catalog entry. Reset it to current
+    // upstream main so the refreshed submission never carries a stale base.
+    await github('PATCH', `${forkApi}${branchRef}`, { sha: upstreamMain, force: true })
+    console.log('Submission branch already exists; reset it to current upstream main.')
+  } else {
+    console.log('Submission branch already exists and is based on current upstream main; updating it.')
+  }
 }
 
 const entryPath = `data/plugins/${owner}__${repoName}.yml`
@@ -372,12 +496,12 @@ console.log(`Wrote ${entryPath} on ${owner}:${branch}`)
 
 const existingPrs = await github('GET', `/repos/${upstream}/pulls?state=open&head=${encodeURIComponent(`${owner}:${branch}`)}`)
 let pr = Array.isArray(existingPrs.data) ? existingPrs.data[0] : undefined
-if (!pr) {
-  const testDir = path.join(root, 'test')
-  const testCount = fs.readdirSync(testDir)
-    .filter(name => name.endsWith('.test.mjs'))
-    .reduce((sum, name) => sum + (fs.readFileSync(path.join(testDir, name), 'utf8').match(/(^|\n)\s*test\(/g) || []).length, 0)
-  const body = [
+const testDir = path.join(root, 'test')
+const testCount = fs.readdirSync(testDir)
+  .filter(name => name.endsWith('.test.mjs'))
+  .reduce((sum, name) => sum + (fs.readFileSync(path.join(testDir, name), 'utf8').match(/(^|\n)\s*test\(/g) || []).length, 0)
+const prTitle = `新增 ${repoName}：报错、断线、意外退出，让对话自己接着说`
+const prBody = [
     '## 别让一句报错，清空一场好对话',
     '',
     '思路正顺、代码改到一半、长任务还在跑——一行红色报错，或一次意外退出，整段对话就停在了那里。',
@@ -403,11 +527,15 @@ if (!pr) {
     '- 一键安装器完成安装、启用 bundle 与结果校验；失败时会恢复安装前的配置。',
     `- 源码与完整说明：${repoUrl}`,
   ].join('\n')
+if (pr) {
+  pr = (await github('PATCH', `/repos/${upstream}/pulls/${pr.number}`, { title: prTitle, body: prBody })).data
+  console.log(`Refreshed existing catalog PR #${pr.number}.`)
+} else {
   const created = await github('POST', `/repos/${upstream}/pulls`, {
-    title: `新增 ${repoName}：报错、断线、意外退出，让对话自己接着说`,
+    title: prTitle,
     head: `${owner}:${branch}`,
     base: 'main',
-    body,
+    body: prBody,
   }, [422])
   if (created.status === 422) {
     const retry = await github('GET', `/repos/${upstream}/pulls?state=open&head=${encodeURIComponent(`${owner}:${branch}`)}`)
@@ -420,6 +548,3 @@ if (!pr) {
 
 console.log(`Repository: ${repoUrl}`)
 console.log(`Catalog PR: ${pr.html_url}`)
-if (ageHours < 24) {
-  console.log(`NOTE: the catalog gate checks that the repository is at least 24 hours old; this PR may stay red until ${new Date(Date.parse(repo.created_at) + 86400000).toISOString()} then be rechecked automatically.`)
-}

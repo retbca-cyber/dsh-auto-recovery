@@ -660,3 +660,79 @@ test('an unreadable session log is never guessed at and is skipped after bounded
   assert.equal(h.calls.resolve, 4, 'one resolve plus three bounded rechecks')
   assert.ok(status.json.history.some(item => item.action === 'skipped' && item.messageKey === 'historySkippedUnknown'))
 })
+
+test('a failed state write stays dirty and is retried automatically', async t => {
+  const h = await createHarness(t)
+  const originalWrite = fs.writeFileSync
+  let failures = 1
+  fs.writeFileSync = (file, data, ...rest) => {
+    if (typeof data === 'string' && data.includes('"maxRetries": 4') && failures > 0) {
+      failures -= 1
+      throw Object.assign(new Error('simulated disk full'), { code: 'ENOSPC' })
+    }
+    return originalWrite(file, data, ...rest)
+  }
+  t.after(() => {
+    fs.writeFileSync = originalWrite
+  })
+
+  const response = await h.call('settings', { method: 'POST', body: { maxRetries: 4 } })
+  assert.equal(response.status, 200, JSON.stringify(response.json))
+  assert.equal(failures, 0, 'the first write failed')
+  await waitFor(
+    () => fs.existsSync(h.stateFile) && readState(h.stateFile).settings.maxRetries === 4,
+    { timeout: 3000, label: 'state retry after a transient write failure' },
+  )
+})
+
+test('a hung session lookup times out and a later scheduled try recovers', async t => {
+  process.env.DSH_AUTO_RECOVERY_HOST_TIMEOUT_MS = '120'
+  t.after(() => {
+    delete process.env.DSH_AUTO_RECOVERY_HOST_TIMEOUT_MS
+  })
+  const agent = makeAgent('session-resolve-timeout', { events: [event('turn/start', 1)] })
+  let lookups = 0
+  const h = await createHarness(t, {
+    agents: [agent],
+    resolveAgent: async () => {
+      lookups += 1
+      if (lookups === 1) return await new Promise(() => {})
+      return agent
+    },
+  })
+  await configure(h)
+
+  h.emit(agent.session, event('turn/start', 1))
+  h.emit(agent.session, event('turn/end', 1, { kind: 'error', error: { message: 'boom' } }))
+  await waitFor(() => agent.followups.length === 1, { timeout: 2500, label: 'recovery after timed out resolve' })
+  const status = await h.call('status')
+  assert.equal(lookups, 2)
+  assert.equal(status.json.pending.length, 0)
+  assert.ok(status.json.history.some(item => item.action === 'scheduled' && /timed out/.test(item.message)))
+})
+
+test('a hung session log read times out and is retried without sending twice', async t => {
+  process.env.DSH_AUTO_RECOVERY_HOST_TIMEOUT_MS = '120'
+  t.after(() => {
+    delete process.env.DSH_AUTO_RECOVERY_HOST_TIMEOUT_MS
+  })
+  const agent = makeAgent('session-read-timeout', {
+    events: [event('turn/start', 1), event('turn/end', 1, { kind: 'error', error: { message: 'boom' } })],
+  })
+  let reads = 0
+  agent.session.readEvents = async () => {
+    reads += 1
+    if (reads === 1) return await new Promise(() => {})
+    return agent.session.events
+  }
+  const h = await createHarness(t, { agents: [agent] })
+  await configure(h)
+
+  h.emit(agent.session, event('turn/end', 1, { kind: 'error', error: { message: 'boom' } }))
+  await waitFor(() => agent.followups.length === 1, { timeout: 2500, label: 'recovery after timed out log read' })
+  assert.equal(reads, 2)
+  assert.equal(agent.followups.length, 1)
+  const status = await h.call('status')
+  assert.equal(status.json.pending.length, 0)
+  assert.equal(status.json.stats.attempts, 1)
+})

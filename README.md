@@ -50,7 +50,7 @@ When upgrading from 0.1.5, untouched default settings move to the new limit of 2
 
 No terminal, no Node.js/npm setup and no build step:
 
-1. Open the [v0.1.7 release](https://github.com/retbca-cyber/dsh-auto-recovery/releases/tag/v0.1.7) and download `dsh-auto-recovery-0.1.7-installer.zip` under **Assets**.
+1. Open the [v0.1.8 release](https://github.com/retbca-cyber/dsh-auto-recovery/releases/tag/v0.1.8) and download `dsh-auto-recovery-0.1.8-installer.zip` under **Assets**.
 2. Extract it, save your work, **quit DeepSeek Harness completely**, then double-click **`一键安装.cmd`**.
 3. When the window says the install succeeded, reopen DeepSeek Harness and open **Settings → Auto Recovery**.
 
@@ -59,12 +59,12 @@ The installer finds DeepSeek Harness, its profile and its bundled runtime automa
 ### Option 2: DSH marketplace or local package
 
 - Once listed, search for `dsh-auto-recovery` in the [DSH plugin marketplace](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin) and install it from there.
-- Or download the attached `dsh-auto-recovery-0.1.7.tgz` and use **Plugins → Install from file/local package** — no build step. Restart DSH, then open **Settings → Auto Recovery**.
+- Or download the attached `dsh-auto-recovery-0.1.8.tgz` and use **Plugins → Install from file/local package** — no build step. Restart DSH, then open **Settings → Auto Recovery**.
 
 ### Option 3: command line (after the npm release is available)
 
 ```sh
-dsh plugin add dsh-auto-recovery@0.1.7
+dsh plugin add dsh-auto-recovery@0.1.8
 ```
 
 Suggested first run:
@@ -100,10 +100,14 @@ Check that **Recover after unexpected interruptions** is enabled and the convers
 Pure ESM, no build step. Host code lives in `lib/`, the client bundle in `client/`, and tests in `test/`.
 
 ```sh
-npm test          # settings, state repair, backoff, retry caps and client registration
-npm run check     # syntax checks + full test suite
-npm pack          # build the installable tarball
+pnpm install --frozen-lockfile
+pnpm test                     # settings, state repair, backoff, retry caps and client registration
+pnpm run check                # syntax checks + full test suite
+pnpm pack --pack-destination dist
+pnpm run pack:installer       # Windows one-click installer
 ```
+
+On every push to `main` and every pull request, GitHub Actions installs the locked dependencies, runs the full suite on Ubuntu and Windows, and builds the tarball (plus the one-click installer on Windows).
 
 ## License
 

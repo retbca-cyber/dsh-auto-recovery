@@ -50,7 +50,7 @@
 
 不需要命令行，不需要安装 Node.js 或 npm，也不用自己构建：
 
-1. 打开 [v0.1.7 Release](https://github.com/retbca-cyber/dsh-auto-recovery/releases/tag/v0.1.7)，在 **Assets** 中下载 `dsh-auto-recovery-0.1.7-installer.zip`。
+1. 打开 [v0.1.8 Release](https://github.com/retbca-cyber/dsh-auto-recovery/releases/tag/v0.1.8)，在 **Assets** 中下载 `dsh-auto-recovery-0.1.8-installer.zip`。
 2. 解压后先保存工作，**完全退出 DeepSeek Harness**，再双击 **`一键安装.cmd`**。
 3. 窗口提示“安装成功”后，重新打开 DeepSeek Harness，进入 **设置 → 自动恢复**。
 
@@ -59,12 +59,12 @@
 ### 方式二：DSH 插件市场或本地包
 
 - 收录后，可在 DSH 的 [插件市场](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin) 搜索 `dsh-auto-recovery` 一键安装。
-- 也可以直接下载 `dsh-auto-recovery-0.1.7.tgz`，在 DSH 中打开 **插件 → 从文件/本地包安装**，选中压缩包即可，无需构建。安装后重启 DSH，进入 **设置 → 自动恢复**。
+- 也可以直接下载 `dsh-auto-recovery-0.1.8.tgz`，在 DSH 中打开 **插件 → 从文件/本地包安装**，选中压缩包即可，无需构建。安装后重启 DSH，进入 **设置 → 自动恢复**。
 
 ### 方式三：命令行（npm 发布后可用）
 
 ```sh
-dsh plugin add dsh-auto-recovery@0.1.7
+dsh plugin add dsh-auto-recovery@0.1.8
 ```
 
 首次使用建议：
@@ -100,10 +100,14 @@ dsh plugin add dsh-auto-recovery@0.1.7
 纯 ESM、无需构建。宿主代码位于 `lib/`，客户端 bundle 位于 `client/`，测试位于 `test/`。
 
 ```sh
-npm test          # 设置校验、状态修复、退避、重试上限与客户端注册
-npm run check     # 语法检查 + 完整测试
-npm pack          # 生成可安装的压缩包
+pnpm install --frozen-lockfile
+pnpm test                     # 设置校验、状态修复、退避、重试上限与客户端注册
+pnpm run check                # 语法检查 + 完整测试
+pnpm pack --pack-destination dist
+pnpm run pack:installer       # Windows 一键安装包
 ```
+
+每次推送到 `main` 或提交 PR 时，GitHub Actions 会在 Ubuntu 与 Windows 上安装锁定依赖、运行完整测试，并构建 tarball（Windows 额外构建一键安装包）。
 
 ## 许可证
 

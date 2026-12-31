@@ -205,6 +205,13 @@ test('package, server and client versions stay in sync', () => {
   const pkg = JSON.parse(read('../package.json'))
   assert.equal(pkg.version, PLUGIN_VERSION)
   assert.ok(read('../client/client.js').includes(`data.plugin?.version || '${pkg.version}'`))
+  for (const relative of ['../README.md', '../README.zh.md']) {
+    const text = read(relative)
+    assert.ok(text.includes(`releases/tag/v${pkg.version}`), `${relative} release link`)
+    assert.ok(text.includes(`dsh-auto-recovery-${pkg.version}.tgz`), `${relative} tarball name`)
+  }
+  assert.ok(read('../installer/使用说明.txt').includes(`releases/tag/v${pkg.version}`))
+  assert.ok(read('../marketplace/entry.template.yml').includes(`/v${pkg.version}/dsh-auto-recovery-${pkg.version}.tgz`))
 })
 
 test('normalizeState sanitizes history entries and caps the log at HISTORY_LIMIT', () => {

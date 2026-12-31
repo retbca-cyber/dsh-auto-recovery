@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.8
+
+- Retry failed state writes instead of dropping them: the dirty flag stays set and writes back off from 500 ms up to 30 s, while an explicit flush can still try immediately. Temporary files are cleaned up on failure.
+- Bound host calls: session resolution, durable log reads, and session flush now time out instead of leaving a recovery attempt stuck forever. A timed-out lookup or log read goes through the normal bounded retry/skip path and never blindly sends a duplicate continuation.
+- Make a fresh clone testable: declare the DSH host test dependencies, lock the dependency graph with `pnpm-lock.yaml`, and add GitHub Actions that run the suite on Ubuntu and Windows, then build the tarball and Windows installer.
+- Harden publishing: the source list comes from `git ls-files` (no hardcoded directory walk), the worktree must be clean (including untracked files) before publishing, release assets are downloaded back and SHA-256 verified, and replacements keep the old asset under a backup name until the new one passes. The catalog fork/PR is refreshed when eligible and skipped automatically before the repository is 24 hours old.
+- Build the installer atomically: compress to a temporary archive, reject an empty result, then replace the published zip. Update documentation and all version references to 0.1.8.
+- Expand the suite to 40 tests, including state-write retry, hung session lookup and hung session log read.
+
 ## 0.1.7
 
 - Give up once per failure streak: a session that hit the retry limit stays marked until a real user message opens a fresh budget, so repeated end-of-turn errors no longer inflate `gaveUp` or keep rescheduling. Exhausted sessions are listed in the panel with a manual **retry now** button, and raising `maxRetries` revives them automatically when the budget allows.

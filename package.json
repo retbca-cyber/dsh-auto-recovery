@@ -1,6 +1,6 @@
 {
   "name": "dsh-auto-recovery",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "description": "别让一句报错清空一场好对话：DSH 对话自动恢复插件，报错或意外中断后自动续跑，指数退避、次数上限，先核对已有结果再继续，附可视化设置面板。",
   "type": "module",
   "main": "lib/index.js",
@@ -16,11 +16,14 @@
   },
   "keywords": [
     "deepseek",
+    "deepseek-harness",
     "harness",
     "dsh",
     "dsh-plugin",
     "auto-recovery",
     "auto-resume",
+    "conversation-recovery",
+    "checkpoint",
     "reliability"
   ],
   "engines": {

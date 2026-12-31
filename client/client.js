@@ -980,7 +980,7 @@ window.__ModuleLoader__.load({
           ),
           h(
             'footer', { className: 'dshar-footer' },
-            h('span', null, t('footer', { version: data.plugin?.version || '0.1.8' })),
+            h('span', null, t('footer', { version: data.plugin?.version || '0.1.9' })),
             h(
               'div', { className: 'dshar-footer-actions' },
               confirmReset === 'logs'

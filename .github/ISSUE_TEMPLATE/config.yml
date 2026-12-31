@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 💬 使用交流与恢复场景讨论
+    url: https://github.com/retbca-cyber/dsh-auto-recovery/discussions
+    about: 分享使用经验、提出开放问题，或告诉我们你最常遇到的中断场景。
+  - name: 📖 安装、兼容性与边界
+    url: https://github.com/retbca-cyber/dsh-auto-recovery#兼容性与边界
+    about: 安装前请先阅读支持范围和行为边界。

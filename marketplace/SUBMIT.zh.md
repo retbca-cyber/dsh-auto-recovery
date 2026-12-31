@@ -4,7 +4,7 @@ DSH 插件市场（dshmarket / awesome-dsh-plugin）的收录方式是向公共�
 
 当前包已经包含 `dsh.bundle` 与 `cordis.patch.yml`，可以直接从仓库源码安装，不需要构建步骤。
 
-当前源码版本：`0.1.8`。市场收录通过公共目录 PR 完成，已有提交见 [awesome-dsh-plugin#28300](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/28300)；早期发布版本为 `v0.1.5`、`v0.1.6`、`v0.1.7`。
+当前源码版本：`0.1.9`。市场收录通过公共目录 PR 完成，已有提交见 [awesome-dsh-plugin#28300](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/28300)；早期发布版本为 `v0.1.5`、`v0.1.6`、`v0.1.7`、`v0.1.8`。
 
 ## 0. 一键自动发布（需要你的 GitHub 写权限）
 
@@ -48,7 +48,7 @@ Fork `awesome-dsh-plugin/awesome-dsh-plugin`，`entry.template.yml` 已填入实
 data/plugins/retbca-cyber__dsh-auto-recovery.yml
 ```
 
-条目包含中文简介、市场卡片位图 `assets/icon-180.png`，以及指向 `v0.1.8` Release 附件的 `tarball`。只改这一个文件，然后向上游 `main` 提交 PR。CI 会自动检查 manifest、仓库年龄、条目格式并生成 README；维护者审核代码和描述后合并，网站随后自动上线。
+条目包含中文简介、市场卡片位图 `assets/icon-180.png`，以及指向 `v0.1.9` Release 附件的 `tarball`。只改这一个文件，然后向上游 `main` 提交 PR。CI 会自动检查 manifest、仓库年龄、条目格式并生成 README；维护者审核代码和描述后合并，网站随后自动上线。
 
 参考：[官方投稿指南](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/contributing.md)
 
@@ -58,4 +58,4 @@ data/plugins/retbca-cyber__dsh-auto-recovery.yml
 npm publish --access public
 ```
 
-发布后确认 `https://registry.npmjs.org/dsh-auto-recovery` 的 `dist-tags.latest` 为 `0.1.8`，且 `dist.tarball` 可下载，再通知市场。若仓库挂载 GitHub Release，可把预先打包的 `dsh-auto-recovery-0.1.8.tgz` 上传为附件。
+发布后确认 `https://registry.npmjs.org/dsh-auto-recovery` 的 `dist-tags.latest` 为 `0.1.9`，且 `dist.tarball` 可下载，再通知市场。若仓库挂载 GitHub Release，可把预先打包的 `dsh-auto-recovery-0.1.9.tgz` 上传为附件。

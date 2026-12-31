@@ -3,10 +3,14 @@
   <h1>dsh-auto-recovery</h1>
   <p><strong>When a conversation trips, let it pick up where it left off.</strong></p>
   <p>Conversation recovery for DeepSeek Harness (DSH) that picks up where the error left off —<br>with a visual control panel you will actually use.</p>
-  <p><a href="README.md">简体中文</a> · <a href="marketplace/SUBMIT.zh.md">Submission notes</a> · <a href="LICENSE">MIT License</a></p>
+  <p><a href="https://github.com/retbca-cyber/dsh-auto-recovery/releases/download/v0.1.9/dsh-auto-recovery-0.1.9-installer.zip"><strong>Download the Windows installer</strong></a> · <a href="#why-it-earns-a-place-in-your-dsh">See how it works</a> · <a href="README.md">简体中文</a></p>
 </div>
 
 > One red error should not wipe out a conversation worth having.
+
+![10-second demo: after an error, dropped connection or crash, dsh-auto-recovery checks what already exists and continues only what is left](docs/demo-en.gif)
+
+<p align="center"><sub>10-second demo: after an error, dropped connection or crash, check what already exists and continue only what is left.</sub></p>
 
 ![The dsh-auto-recovery visual settings page](docs/settings-page.png)
 
@@ -50,7 +54,7 @@ When upgrading from 0.1.5, untouched default settings move to the new limit of 2
 
 No terminal, no Node.js/npm setup and no build step:
 
-1. Open the [v0.1.8 release](https://github.com/retbca-cyber/dsh-auto-recovery/releases/tag/v0.1.8) and download `dsh-auto-recovery-0.1.8-installer.zip` under **Assets**.
+1. Open the [v0.1.9 release](https://github.com/retbca-cyber/dsh-auto-recovery/releases/tag/v0.1.9) and download `dsh-auto-recovery-0.1.9-installer.zip` under **Assets**.
 2. Extract it, save your work, **quit DeepSeek Harness completely**, then double-click **`一键安装.cmd`**.
 3. When the window says the install succeeded, reopen DeepSeek Harness and open **Settings → Auto Recovery**.
 
@@ -59,12 +63,12 @@ The installer finds DeepSeek Harness, its profile and its bundled runtime automa
 ### Option 2: DSH marketplace or local package
 
 - Once listed, search for `dsh-auto-recovery` in the [DSH plugin marketplace](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin) and install it from there.
-- Or download the attached `dsh-auto-recovery-0.1.8.tgz` and use **Plugins → Install from file/local package** — no build step. Restart DSH, then open **Settings → Auto Recovery**.
+- Or download the attached `dsh-auto-recovery-0.1.9.tgz` and use **Plugins → Install from file/local package** — no build step. Restart DSH, then open **Settings → Auto Recovery**.
 
 ### Option 3: command line (after the npm release is available)
 
 ```sh
-dsh plugin add dsh-auto-recovery@0.1.8
+dsh plugin add dsh-auto-recovery@0.1.9
 ```
 
 Suggested first run:
@@ -108,6 +112,10 @@ pnpm run pack:installer       # Windows one-click installer
 ```
 
 On every push to `main` and every pull request, GitHub Actions installs the locked dependencies, runs the full suite on Ubuntu and Windows, and builds the tarball (plus the one-click installer on Windows).
+
+## Participate
+
+Check [Issues](https://github.com/retbca-cyber/dsh-auto-recovery/issues) for bugs and join [Discussions](https://github.com/retbca-cyber/dsh-auto-recovery/discussions) for usage questions. If this plugin saves you from starting over, a Star or a share with another DSH user is welcome.
 
 ## License
 

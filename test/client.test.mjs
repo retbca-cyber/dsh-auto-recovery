@@ -104,7 +104,7 @@ test('every structured server history message has Chinese and English UI copy', 
 
 const STATUS_FIXTURE = {
   ok: true,
-  plugin: { name: 'dsh-auto-recovery', version: '0.1.8' },
+  plugin: { name: 'dsh-auto-recovery', version: '0.1.9' },
   settings: {
     enabled: true,
     onError: true,

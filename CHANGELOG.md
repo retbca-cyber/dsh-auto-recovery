@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.1.9
 
 - Make the Chinese README the GitHub landing page and keep the English version at `README.en.md`; `README.zh.md` remains as a pointer for existing links.
+- Add a 10-second looping demo GIF to each README, a 36-second 720p demo video, bilingual posters, a GitHub Social Preview card and a reproducible media builder under `promotion/`. Add a direct installer download to the first screen.
+- Keep the version, install links, release artifacts and marketplace entry aligned on 0.1.9.
 
 ## 0.1.8
 

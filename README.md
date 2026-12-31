@@ -3,10 +3,14 @@
   <h1>dsh-auto-recovery</h1>
   <p><strong>报错、断线、意外退出——让没说完的话，接着说。</strong></p>
   <p>为 DeepSeek Harness（DSH）而生的对话自动恢复插件：把中断的对话从悬崖边接回来，<br>再给你一个真正看得懂、管得住的可视化面板。</p>
-  <p><a href="README.en.md">English</a> · <a href="marketplace/SUBMIT.zh.md">投稿说明</a> · <a href="LICENSE">MIT License</a></p>
+  <p><a href="https://github.com/retbca-cyber/dsh-auto-recovery/releases/download/v0.1.9/dsh-auto-recovery-0.1.9-installer.zip"><strong>下载 Windows 一键安装包</strong></a> · <a href="#为什么值得装">先看它怎么用</a> · <a href="README.en.md">English</a></p>
 </div>
 
 > 一条红色报错，不该让一段进行到一半的对话戛然而止。
+
+![10 秒演示：报错、断线、意外退出后，dsh-auto-recovery 先核对已有结果，再继续未完成的部分](docs/demo.gif)
+
+<p align="center"><sub>10 秒演示：报错、断线、意外退出后，先核对已有结果，再继续未完成的部分。</sub></p>
 
 ![dsh-auto-recovery 的可视化设置页面](docs/settings-page.png)
 
@@ -50,7 +54,7 @@
 
 不需要命令行，不需要安装 Node.js 或 npm，也不用自己构建：
 
-1. 打开 [v0.1.8 Release](https://github.com/retbca-cyber/dsh-auto-recovery/releases/tag/v0.1.8)，在 **Assets** 中下载 `dsh-auto-recovery-0.1.8-installer.zip`。
+1. 打开 [v0.1.9 Release](https://github.com/retbca-cyber/dsh-auto-recovery/releases/tag/v0.1.9)，在 **Assets** 中下载 `dsh-auto-recovery-0.1.9-installer.zip`。
 2. 解压后先保存工作，**完全退出 DeepSeek Harness**，再双击 **`一键安装.cmd`**。
 3. 窗口提示“安装成功”后，重新打开 DeepSeek Harness，进入 **设置 → 自动恢复**。
 
@@ -59,12 +63,12 @@
 ### 方式二：DSH 插件市场或本地包
 
 - 收录后，可在 DSH 的 [插件市场](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin) 搜索 `dsh-auto-recovery` 一键安装。
-- 也可以直接下载 `dsh-auto-recovery-0.1.8.tgz`，在 DSH 中打开 **插件 → 从文件/本地包安装**，选中压缩包即可，无需构建。安装后重启 DSH，进入 **设置 → 自动恢复**。
+- 也可以直接下载 `dsh-auto-recovery-0.1.9.tgz`，在 DSH 中打开 **插件 → 从文件/本地包安装**，选中压缩包即可，无需构建。安装后重启 DSH，进入 **设置 → 自动恢复**。
 
 ### 方式三：命令行（npm 发布后可用）
 
 ```sh
-dsh plugin add dsh-auto-recovery@0.1.8
+dsh plugin add dsh-auto-recovery@0.1.9
 ```
 
 首次使用建议：
@@ -108,6 +112,10 @@ pnpm run pack:installer       # Windows 一键安装包
 ```
 
 每次推送到 `main` 或提交 PR 时，GitHub Actions 会在 Ubuntu 与 Windows 上安装锁定依赖、运行完整测试，并构建 tarball（Windows 额外构建一键安装包）。
+
+## 参与和反馈
+
+遇到问题可以先看 [Issues](https://github.com/retbca-cyber/dsh-auto-recovery/issues)，使用交流欢迎来 [Discussions](https://github.com/retbca-cyber/dsh-auto-recovery/discussions)。如果这个插件帮你少重来一次，欢迎点个 Star 或把它分享给同样在用 DSH 的朋友。
 
 ## 许可证
 

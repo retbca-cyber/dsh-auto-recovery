@@ -205,7 +205,7 @@ test('package, server and client versions stay in sync', () => {
   const pkg = JSON.parse(read('../package.json'))
   assert.equal(pkg.version, PLUGIN_VERSION)
   assert.ok(read('../client/client.js').includes(`data.plugin?.version || '${pkg.version}'`))
-  for (const relative of ['../README.md', '../README.zh.md']) {
+  for (const relative of ['../README.md', '../README.en.md']) {
     const text = read(relative)
     assert.ok(text.includes(`releases/tag/v${pkg.version}`), `${relative} release link`)
     assert.ok(text.includes(`dsh-auto-recovery-${pkg.version}.tgz`), `${relative} tarball name`)

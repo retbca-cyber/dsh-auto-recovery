@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Make the Chinese README the GitHub landing page and keep the English version at `README.en.md`; `README.zh.md` remains as a pointer for existing links.
+
 ## 0.1.8
 
 - Retry failed state writes instead of dropping them: the dirty flag stays set and writes back off from 500 ms up to 30 s, while an explicit flush can still try immediately. Temporary files are cleaned up on failure.

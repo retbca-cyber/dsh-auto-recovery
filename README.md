@@ -1,114 +1,114 @@
 <div align="center">
-  <img src="assets/banner-en.png" width="880" alt="dsh-auto-recovery: Error? Interrupted? Let it recover.">
+  <img src="assets/banner-zh.png" width="880" alt="dsh-auto-recovery：报错、中断？让对话自己接上。">
   <h1>dsh-auto-recovery</h1>
-  <p><strong>When a conversation trips, let it pick up where it left off.</strong></p>
-  <p>Conversation recovery for DeepSeek Harness (DSH) that picks up where the error left off —<br>with a visual control panel you will actually use.</p>
-  <p><a href="README.zh.md">简体中文</a> · <a href="marketplace/SUBMIT.zh.md">Submission notes</a> · <a href="LICENSE">MIT License</a></p>
+  <p><strong>报错、断线、意外退出——让没说完的话，接着说。</strong></p>
+  <p>为 DeepSeek Harness（DSH）而生的对话自动恢复插件：把中断的对话从悬崖边接回来，<br>再给你一个真正看得懂、管得住的可视化面板。</p>
+  <p><a href="README.en.md">English</a> · <a href="marketplace/SUBMIT.zh.md">投稿说明</a> · <a href="LICENSE">MIT License</a></p>
 </div>
 
-> One red error should not wipe out a conversation worth having.
+> 一条红色报错，不该让一段进行到一半的对话戛然而止。
 
-![The dsh-auto-recovery visual settings page](docs/settings-page.png)
+![dsh-auto-recovery 的可视化设置页面](docs/settings-page.png)
 
-<p align="center"><sub>Real settings UI: master switch, recovery policies, retry pacing, counters and recent activity in one panel.</sub></p>
+<p align="center"><sub>设置页实机截图：总开关、恢复策略、退避节奏、统计与最近记录，都在一个面板里。</sub></p>
 
-## Why it earns a place in your DSH
+## 为什么值得装
 
-### 1. An error is not the end of the turn
+### 1. 报错之后，不用你重新开口
 
-When a request, tool call, or turn ends with `error`, the plugin waits for the session to settle and sends a continuation prompt. Retries use exponential backoff and a cap, so a passing outage gets another chance without becoming a runaway loop.
+模型请求失败、工具异常或一轮对话以 `error` 结束时，插件按指数退避自动发送续跑指令。第一次不用立刻重试，后面也不会把失败的请求刷成一片——每一次尝试都有上限。
 
-### 2. An unexpected interruption does not have to be the end of the conversation
+### 2. 意外退出，也能把上下文接回来
 
-Crashes, restarts and abrupt process exits can leave unfinished conversations behind. Turn on **“Recover after unexpected interruptions”** and unfinished turns are picked up again after the host recovers. This opt-in is off by default; the choice stays yours.
+崩溃、重启、进程退出……这些是不是就该自认倒霉？在设置中打开 **「意外中断后自动恢复」** 后，尚未结束的对话会在宿主恢复后重新接上。这个开关默认关闭，把决定权留给你。
 
-### 3. It continues with care, not blindly
+### 3. 会接着做，但不会无脑重发
 
-The continuation prompt asks the model to **check what already exists and verify the real state of interrupted tool calls before finishing only what is left**. Completed turns, `max-tokens`, `blocked`, parent cancellations and a fresh real user message all cancel or supersede a queued recovery.
+续跑指令会提醒模型：**先核对已有结果，再确认中断前工具调用的真实状态，只继续未完成的部分。** 已完成的对话、`max-tokens`、`blocked`、父任务取消，以及你刚刚发出的新消息，都会取消或取代已经排队的恢复。
 
-### 4. You stay in control
+### 4. 每一次续跑，都由你说了算
 
-Automatic recovery stops after at most 2 attempts by default and records why it gave up. Error recovery, interruption recovery, manual-stop recovery and subagent handling can be toggled separately, and the retry pacing and continuation prompt are editable at any time. Settings, counters and the waiting queue persist in the current DSH profile across restarts.
+自动恢复默认最多尝试 2 次，到达上限就停下并记下原因，不会无限重发。报错恢复、意外中断恢复、手动停止恢复和子代理会话可以分别开关，重试节奏与续跑提示词也能随时调整。设置、统计与等待队列都保存在当前 DSH 配置档案，重启不丢。
 
-## The control panel at a glance
+## 一眼看懂的设置页
 
-| What you see | What it lets you do |
+| 你会看到 | 它能做什么 |
 |---|---|
-| **Master switch and status** | Pause or enable recovery and see the active policy at once |
-| **Recovery policies** | Control error recovery, unexpected-interruption recovery, manual-stop recovery and subagent handling separately |
-| **Retry pacing** | Set the maximum attempts, initial delay, max delay, startup delay and continuation prompt — in Chinese or English |
-| **Counters and history** | See errors captured, interruptions captured, recoveries succeeded and continuations sent; inspect the waiting queue and recent events |
-| **Recover now / Clear history** | Operate from the UI instead of editing files |
+| **总开关与状态** | 一键开启/暂停恢复，快速确认当前策略 |
+| **恢复策略** | 分别控制报错恢复、意外中断恢复、手动停止恢复和子代理会话 |
+| **重试节奏** | 设置最大次数、首次等待、最长等待、启动后等待，以及续跑指令（中英双语页面） |
+| **统计与记录** | 查看已捕获错误、已捕获中断、恢复成功和已发续跑；查看等待队列与最近记录 |
+| **立即恢复 / 清空记录** | 不用改配置文件，直接在界面操作 |
 
-Defaults: error recovery on, unexpected-interruption recovery off, at most 2 automatic attempts, initial delay 2000 ms, max delay 30000 ms, and a 2500 ms post-startup delay. Settings, counters and queue are persisted in `.dsh-auto-recovery/state.json` inside the current DSH profile.
+默认值：报错恢复开启，意外中断恢复关闭，最多自动恢复 2 次，首次等待 2000 ms，最长等待 30000 ms，启动后等待 2500 ms。设置、统计与队列保存在当前 DSH 配置档案的 `.dsh-auto-recovery/state.json`，重启不丢。
 
-When upgrading from 0.1.5, untouched default settings move to the new limit of 2 automatically. A profile where you already customized the policy, prompt or retry limit keeps its existing values.
+从 0.1.5 升级时，如果此前从未改动过任何设置，0.1.6 会自动采用新的 2 次默认值；已自定义过策略、提示词或重试次数的配置会保留原样。
 
-## Install: three steps and you are done
+## 安装：三步就能用
 
-### Option 1: one-click installer (recommended)
+### 方式一：一键安装包（推荐，下载即用）
 
-No terminal, no Node.js/npm setup and no build step:
+不需要命令行，不需要安装 Node.js 或 npm，也不用自己构建：
 
-1. Open the [v0.1.8 release](https://github.com/retbca-cyber/dsh-auto-recovery/releases/tag/v0.1.8) and download `dsh-auto-recovery-0.1.8-installer.zip` under **Assets**.
-2. Extract it, save your work, **quit DeepSeek Harness completely**, then double-click **`一键安装.cmd`**.
-3. When the window says the install succeeded, reopen DeepSeek Harness and open **Settings → Auto Recovery**.
+1. 打开 [v0.1.8 Release](https://github.com/retbca-cyber/dsh-auto-recovery/releases/tag/v0.1.8)，在 **Assets** 中下载 `dsh-auto-recovery-0.1.8-installer.zip`。
+2. 解压后先保存工作，**完全退出 DeepSeek Harness**，再双击 **`一键安装.cmd`**。
+3. 窗口提示“安装成功”后，重新打开 DeepSeek Harness，进入 **设置 → 自动恢复**。
 
-The installer finds DeepSeek Harness, its profile and its bundled runtime automatically, backs up the profile configuration before changing it, and does not delete any conversations or recovery records.
+安装器会自动寻找 DeepSeek Harness、它的配置档案和自带运行时，并在修改前备份配置；不会删除任何对话记录或恢复记录。
 
-### Option 2: DSH marketplace or local package
+### 方式二：DSH 插件市场或本地包
 
-- Once listed, search for `dsh-auto-recovery` in the [DSH plugin marketplace](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin) and install it from there.
-- Or download the attached `dsh-auto-recovery-0.1.8.tgz` and use **Plugins → Install from file/local package** — no build step. Restart DSH, then open **Settings → Auto Recovery**.
+- 收录后，可在 DSH 的 [插件市场](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin) 搜索 `dsh-auto-recovery` 一键安装。
+- 也可以直接下载 `dsh-auto-recovery-0.1.8.tgz`，在 DSH 中打开 **插件 → 从文件/本地包安装**，选中压缩包即可，无需构建。安装后重启 DSH，进入 **设置 → 自动恢复**。
 
-### Option 3: command line (after the npm release is available)
+### 方式三：命令行（npm 发布后可用）
 
 ```sh
 dsh plugin add dsh-auto-recovery@0.1.8
 ```
 
-Suggested first run:
+首次使用建议：
 
-1. Leave **Recover after errors** on and keep the default backoff.
-2. If you already use the official `dsh-session-auto-resume`, leave this plugin’s **Recover after unexpected interruptions** off so a conversation is not resumed twice.
-3. Otherwise, enable interruption recovery when you want crash/restart recovery as well.
+1. 保持「报错后自动恢复」开启，接受默认退避节奏。
+2. 如果已经在使用官方 `dsh-session-auto-resume`，让本插件的「意外中断后自动恢复」保持关闭，避免同一会话被续跑两次。
+3. 没有该冲突时，再按需打开意外中断恢复。
 
-## Compatibility and boundaries
+## 兼容性与边界
 
-- Requires DSH `>=0.2.3-alpha.1` and Node `>=22`. The UI uses the host’s `settings.section` slot and HTTP routes rather than private UI components.
-- **Recover after unexpected interruptions** is off by default and overlaps in purpose with the official `dsh-session-auto-resume`. If you enable both, keep only one of them responsible. This plugin adds error recovery, retry caps and the visual panel.
-- Recovery continues the **conversation**; it does not roll back tool side effects, restore deleted files, or guarantee success when the model service itself is unavailable. After recovery, check the transcript if tools with side effects (file writes, payments, messages) were interrupted.
-- Automatic recovery consumes model quota.
-- Recovery data is accessible only to the local DSH owner; the plugin includes no telemetry and sends recovery data to no third party. Continuations go through the current DSH host.
+- 需要 DSH `>=0.2.3-alpha.1` 与 Node `>=22`。页面使用宿主的 `settings.section` 插槽和 HTTP 路由，不依赖私有 UI 组件。
+- 「意外中断后自动恢复」默认关闭。它与官方 `dsh-session-auto-resume` 在用途上有重叠；同时开启时请只保留一个负责方。本插件另提供报错恢复、最大次数和可视化面板。
+- 恢复的是**对话层面的继续执行**：它不会回滚已产生的工具副作用，不会恢复被删除的文件，也不能在模型服务本身不可用时保证续跑成功。涉及写文件、支付、发送消息等有副作用的工具，请在恢复后检查执行记录。
+- 自动恢复会消耗模型额度。
+- 恢复数据只允许当前 DSH 所有者读取或修改；插件不内置遥测，也不把恢复数据发送到第三方。续跑只通过当前 DSH 宿主进行。
 
-## FAQ
+## 常见问题
 
-**What counts as a successful recovery?**
-The turn after an automatic continuation completes normally.
+**“恢复成功”怎么算？**
+自动恢复后的这一轮正常完成，才算恢复成功。
 
-**Will it resume after I press Stop?**
-Not by default. Only if you explicitly turn on **Recover after manual stops**.
+**手动停止会恢复吗？**
+默认不会。只有你在设置页明确打开「手动停止后也恢复」，它才会被视为可恢复的中断。
 
-**Does it recover background subagents?**
-No by default. Turn off **Ignore subagent sessions** if you want them handled.
+**后台子代理也会被恢复吗？**
+默认忽略子代理会话。关闭「忽略子代理会话」后才会处理它们。
 
-**Why did nothing resume after a restart?**
-Check that **Recover after unexpected interruptions** is enabled and the conversation is not protected as completed, cancelled, a subagent, or a manual stop. The panel’s history and queue show what happened.
+**为什么我重启后没恢复？**
+检查是否开启了「意外中断后自动恢复」，以及该对话是否属于完成、取消、子代理或手动停止等受保护状态。具体原因会出现在设置页的记录和等待队列里。
 
-## Development and checks
+## 开发与验证
 
-Pure ESM, no build step. Host code lives in `lib/`, the client bundle in `client/`, and tests in `test/`.
+纯 ESM、无需构建。宿主代码位于 `lib/`，客户端 bundle 位于 `client/`，测试位于 `test/`。
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm test                     # settings, state repair, backoff, retry caps and client registration
-pnpm run check                # syntax checks + full test suite
+pnpm test                     # 设置校验、状态修复、退避、重试上限与客户端注册
+pnpm run check                # 语法检查 + 完整测试
 pnpm pack --pack-destination dist
-pnpm run pack:installer       # Windows one-click installer
+pnpm run pack:installer       # Windows 一键安装包
 ```
 
-On every push to `main` and every pull request, GitHub Actions installs the locked dependencies, runs the full suite on Ubuntu and Windows, and builds the tarball (plus the one-click installer on Windows).
+每次推送到 `main` 或提交 PR 时，GitHub Actions 会在 Ubuntu 与 Windows 上安装锁定依赖、运行完整测试，并构建 tarball（Windows 额外构建一键安装包）。
 
-## License
+## 许可证
 
 [MIT](LICENSE)

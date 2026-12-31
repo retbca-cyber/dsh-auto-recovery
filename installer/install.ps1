@@ -31,8 +31,12 @@ if ([string]::IsNullOrWhiteSpace($DshHome)) {
     else { $DshHome = Join-Path $env:USERPROFILE '.dsh' }
 }
 if ([string]::IsNullOrWhiteSpace($Profile)) {
-    if (-not [string]::IsNullOrWhiteSpace($env:DSH_PROFILE)) { $Profile = $env:DSH_PROFILE }
+    if (-not [string]::IsNullOrWhiteSpace($env:DSH_PROFILE_DIR)) { $Profile = Split-Path -Path $env:DSH_PROFILE_DIR -Leaf }
+    elseif (-not [string]::IsNullOrWhiteSpace($env:DSH_PROFILE)) { $Profile = $env:DSH_PROFILE }
     else { $Profile = 'desktop' }
+}
+if ($Profile -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' -or $Profile -match '\.\.') {
+    Stop-Install "-Profile 名称无效：$Profile。只允许字母、数字、点、下划线和连字符，且不能包含路径。"
 }
 
 $DshHome = [IO.Path]::GetFullPath($DshHome)
@@ -52,9 +56,15 @@ if ([string]::IsNullOrWhiteSpace($Tarball)) {
     $searchDirs = @($PSScriptRoot, (Join-Path $PSScriptRoot '..\dist'))
     foreach ($dir in $searchDirs) {
         if (-not (Test-Path -LiteralPath $dir)) { continue }
-        $found = @(Get-ChildItem -LiteralPath $dir -Filter 'dsh-auto-recovery-*.tgz' -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending)
+        # Pick the highest stable semver, not the most recently written file: a
+        # stray older tarball touched by a rebuild must never be installed.
+        $found = @(Get-ChildItem -LiteralPath $dir -Filter 'dsh-auto-recovery-*.tgz' -File -ErrorAction SilentlyContinue | ForEach-Object {
+            if ($_.Name -match '^dsh-auto-recovery-(\d+\.\d+\.\d+)\.tgz$') {
+                [pscustomobject]@{ File = $_; Version = [version]$Matches[1] }
+            }
+        } | Sort-Object Version -Descending)
         if ($found.Count -gt 0) {
-            $Tarball = $found[0].FullName
+            $Tarball = $found[0].File.FullName
             break
         }
     }
@@ -67,6 +77,10 @@ if (-not (Test-Path -LiteralPath $Tarball)) {
 }
 $Tarball = (Resolve-Path -LiteralPath $Tarball).Path
 Say "插件安装包：$Tarball" 'DarkGray'
+$targetVersion = $null
+if ([IO.Path]::GetFileName($Tarball) -match '^dsh-auto-recovery-(\d+\.\d+\.\d+)\.tgz$') {
+    $targetVersion = $Matches[1]
+}
 
 # ---- Ask the user to quit DSH before modifying its desktop profile -------------------
 
@@ -203,6 +217,14 @@ Say "安装运行时：$nodeExe" 'DarkGray'
 
 $timestamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $backupDir = Join-Path $profileDir ('.dsh-auto-recovery-installer-backup-' + $timestamp)
+$pluginDir = Join-Path $profileDir 'node_modules\dsh-auto-recovery'
+$hadPlugin = Test-Path -LiteralPath $pluginDir
+$previousVersion = $null
+if ($hadPlugin) {
+    try {
+        $previousVersion = (Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $pluginDir 'package.json') | ConvertFrom-Json).version
+    } catch { }
+}
 try {
     New-Item -ItemType Directory -Path $backupDir -Force | Out-Null
     foreach ($name in @('package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml')) {
@@ -215,6 +237,29 @@ try {
     Stop-Install "无法备份配置档案，安装已取消：$($_.Exception.Message)"
 }
 Say "已备份配置：$backupDir" 'DarkGray'
+
+function Restore-ProfileBackup([string]$Reason) {
+    Say ''
+    Say "安装未完成，正在回滚：$Reason" 'Yellow'
+    try {
+        foreach ($name in @('package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml')) {
+            $saved = Join-Path $backupDir $name
+            $dest = Join-Path $profileDir $name
+            if (Test-Path -LiteralPath $saved) { Copy-Item -LiteralPath $saved -Destination $dest -Force }
+            elseif (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Force }
+        }
+        # Only remove the package directory when it did not exist before; an
+        # upgrade keeps the previous files in place and the restored manifest
+        # plus lockfile point back at the previous version.
+        if (-not $hadPlugin -and (Test-Path -LiteralPath $pluginDir)) {
+            Remove-Item -LiteralPath $pluginDir -Recurse -Force
+        }
+        Say '已恢复安装前的配置档案（package.json / 锁文件）。' 'Yellow'
+        Say "备份目录：$backupDir" 'DarkGray'
+    } catch {
+        Say "自动回滚失败：$($_.Exception.Message)。请手动用备份目录 $backupDir 恢复。" 'Red'
+    }
+}
 
 # ---- Install through DSH's own plugin manager ----------------------------------------
 
@@ -233,7 +278,8 @@ try {
     Pop-Location
 }
 if ($installExit -ne 0) {
-    Stop-Install "DSH 插件管理器返回错误码 $installExit。上面的输出或 $profileDir\.plugin-manager\logs 中有详细原因；配置已保留，可用备份目录恢复。"
+    Restore-ProfileBackup "DSH 插件管理器返回错误码 $installExit"
+    Stop-Install "DSH 插件管理器返回错误码 $installExit。上面的输出或 $profileDir\.plugin-manager\logs 中有详细原因。"
 }
 
 # ---- Verify both the dependency and its bundle activation ---------------------------
@@ -244,16 +290,24 @@ try {
     if (-not $dependency) { throw 'package.json 中没有 dsh-auto-recovery 依赖' }
     $bundles = @($manifestAfter.dsh.profile.bundles)
     if ($bundles -notcontains 'dsh-auto-recovery') { throw 'dsh.profile.bundles 中没有启用 dsh-auto-recovery' }
-    $installedManifest = Join-Path $profileDir 'node_modules\dsh-auto-recovery\package.json'
+    $installedManifest = Join-Path $pluginDir 'package.json'
     if (-not (Test-Path -LiteralPath $installedManifest)) { throw '没有找到已安装的插件文件' }
     $installed = Get-Content -Raw -Encoding UTF8 -LiteralPath $installedManifest | ConvertFrom-Json
+    if ($targetVersion -and [string]$installed.version -ne $targetVersion) {
+        throw "已安装版本是 $($installed.version)，与安装包版本 $targetVersion 不一致"
+    }
 } catch {
+    Restore-ProfileBackup "安装后校验失败：$($_.Exception.Message)"
     Stop-Install "安装后校验失败：$($_.Exception.Message)"
 }
 
 Say ''
 Say '==============================================' 'Green'
-Say "  安装成功！dsh-auto-recovery $($installed.version)" 'Green'
+if ($previousVersion -and $previousVersion -ne [string]$installed.version) {
+    Say "  安装成功！dsh-auto-recovery $previousVersion → $($installed.version)" 'Green'
+} else {
+    Say "  安装成功！dsh-auto-recovery $($installed.version)" 'Green'
+}
 Say '==============================================' 'Green'
 Say ''
 Say '接下来只需两步：' 'White'

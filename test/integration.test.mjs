@@ -567,3 +567,96 @@ test('disabling at runtime cancels queued work and disposal removes routes and t
   assert.equal(h.disposedRoutes.length, 4)
   assert.equal(readState(h.stateFile).version, STATE_VERSION)
 })
+
+test('repeated turn-end errors after giving up do not inflate the gave-up counter', async t => {
+  const agent = makeAgent('session-exhausted-once', { events: [event('turn/start', 1)] })
+  const h = await createHarness(t, { agents: [agent] })
+  await configure(h, { maxRetries: 1 })
+  h.emit(agent.session, event('turn/start', 1))
+  h.emit(agent.session, event('turn/end', 1, { kind: 'error', error: { message: 'outage' } }))
+  await waitFor(() => agent.followups.length === 1, { label: 'first retry' })
+  h.emit(agent.session, event('turn/start', 2))
+  h.emit(agent.session, event('turn/end', 2, { kind: 'error', error: { message: 'outage again' } }))
+  let status = await h.call('status')
+  assert.equal(status.json.stats.gaveUp, 1)
+  assert.equal(status.json.gaveUp.length, 1)
+  assert.equal(status.json.gaveUp[0].sessionId, 'session-exhausted-once')
+
+  // More errors from the same streak must neither count again nor send again.
+  for (const turn of [3, 4]) {
+    h.emit(agent.session, event('turn/start', turn))
+    h.emit(agent.session, event('turn/end', turn, { kind: 'error', error: { message: 'still down' } }))
+  }
+  status = await h.call('status')
+  assert.equal(status.json.stats.gaveUp, 1)
+  assert.equal(agent.followups.length, 1)
+  assert.equal(status.json.pending.length, 0)
+
+  // A real user message opens a fresh retry budget.
+  h.emit(agent.session, { type: 'user/message', data: { source: { kind: 'user' } } })
+  status = await h.call('status')
+  assert.equal(status.json.gaveUp.length, 0)
+  h.emit(agent.session, event('turn/start', 5))
+  h.emit(agent.session, event('turn/end', 5, { kind: 'error', error: { message: 'fresh outage' } }))
+  await waitFor(() => agent.followups.length === 2, { label: 'retry after a user message' })
+})
+
+test('a gave-up session can be revived manually or by raising the retry limit', async t => {
+  const agent = makeAgent('session-revive', {
+    events: [event('turn/start', 1), event('turn/end', 1, { kind: 'error', error: { message: 'outage' } })],
+  })
+  const h = await createHarness(t, { agents: [agent] })
+  await configure(h, { maxRetries: 1 })
+  h.emit(agent.session, event('turn/start', 1))
+  h.emit(agent.session, event('turn/end', 1, { kind: 'error', error: { message: 'outage' } }))
+  await waitFor(() => agent.followups.length === 1, { label: 'first retry' })
+  h.emit(agent.session, event('turn/start', 2))
+  h.emit(agent.session, event('turn/end', 2, { kind: 'error', error: { message: 'still down' } }))
+  let status = await h.call('status')
+  assert.equal(status.json.stats.gaveUp, 1)
+
+  const manual = await h.call('retry-now', { method: 'POST', body: { sessionId: 'session-revive' } })
+  assert.equal(manual.status, 200, JSON.stringify(manual.json))
+  assert.equal(manual.json.sent, true)
+  assert.equal(agent.followups.length, 2)
+  assert.equal(manual.json.status.gaveUp.length, 0)
+  assert.equal(manual.json.status.stats.attempts, 2)
+
+  // Exhaust again, then raise the limit: the marker is revived automatically.
+  h.emit(agent.session, event('turn/start', 3))
+  h.emit(agent.session, event('turn/end', 3, { kind: 'error', error: { message: 'down' } }))
+  status = await h.call('status')
+  assert.equal(status.json.stats.gaveUp, 2)
+  const raised = await h.call('settings', { method: 'POST', body: { maxRetries: 2 } })
+  assert.equal(raised.status, 200)
+  await waitFor(() => agent.followups.length === 3, { label: 'revived by a higher limit' })
+  status = await h.call('status')
+  assert.equal(status.json.gaveUp.length, 0)
+})
+
+test('oversized request bodies are rejected cleanly without breaking later requests', async t => {
+  const h = await createHarness(t)
+  const tooLarge = JSON.stringify({ prompt: 'x'.repeat(70 * 1024) })
+  const big = await h.call('settings', { method: 'POST', rawBody: tooLarge })
+  assert.equal(big.status, 400)
+  assert.match(big.json.error, /too large/)
+  const status = await h.call('status')
+  assert.equal(status.status, 200)
+})
+
+test('an unreadable session log is never guessed at and is skipped after bounded rechecks', async t => {
+  const agent = makeAgent('session-unreadable', { events: [event('turn/start', 1)] })
+  agent.session.readEvents = async () => { throw new Error('disk unreadable') }
+  const h = await createHarness(t, { agents: [agent] })
+  await configure(h)
+  h.emit(agent.session, event('turn/start', 1))
+  h.emit(agent.session, event('turn/end', 1, { kind: 'error', error: { message: 'boom' } }))
+
+  await waitFor(async () => (await h.call('status')).json.pending.length === 0, { timeout: 6000, label: 'unknown log skipped' })
+  const status = await h.call('status')
+  assert.equal(agent.followups.length, 0)
+  assert.equal(status.json.stats.skipped, 1)
+  assert.equal(status.json.stats.attempts, 0)
+  assert.equal(h.calls.resolve, 4, 'one resolve plus three bounded rechecks')
+  assert.ok(status.json.history.some(item => item.action === 'skipped' && item.messageKey === 'historySkippedUnknown'))
+})

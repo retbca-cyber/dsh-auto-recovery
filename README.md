@@ -50,7 +50,7 @@ When upgrading from 0.1.5, untouched default settings move to the new limit of 2
 
 No terminal, no Node.js/npm setup and no build step:
 
-1. Open the [v0.1.6 release](https://github.com/retbca-cyber/dsh-auto-recovery/releases/tag/v0.1.6) and download `dsh-auto-recovery-0.1.6-installer.zip` under **Assets**.
+1. Open the [v0.1.7 release](https://github.com/retbca-cyber/dsh-auto-recovery/releases/tag/v0.1.7) and download `dsh-auto-recovery-0.1.7-installer.zip` under **Assets**.
 2. Extract it, save your work, **quit DeepSeek Harness completely**, then double-click **`一键安装.cmd`**.
 3. When the window says the install succeeded, reopen DeepSeek Harness and open **Settings → Auto Recovery**.
 
@@ -59,12 +59,12 @@ The installer finds DeepSeek Harness, its profile and its bundled runtime automa
 ### Option 2: DSH marketplace or local package
 
 - Once listed, search for `dsh-auto-recovery` in the [DSH plugin marketplace](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin) and install it from there.
-- Or download the attached `dsh-auto-recovery-0.1.6.tgz` and use **Plugins → Install from file/local package** — no build step. Restart DSH, then open **Settings → Auto Recovery**.
+- Or download the attached `dsh-auto-recovery-0.1.7.tgz` and use **Plugins → Install from file/local package** — no build step. Restart DSH, then open **Settings → Auto Recovery**.
 
 ### Option 3: command line (after the npm release is available)
 
 ```sh
-dsh plugin add dsh-auto-recovery@0.1.6
+dsh plugin add dsh-auto-recovery@0.1.7
 ```
 
 Suggested first run:

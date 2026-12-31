@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import {
   DEFAULT_PROMPT,
   DEFAULT_SETTINGS,
+  HISTORY_LIMIT,
   PLUGIN_VERSION,
   STATE_VERSION,
   SettingsError,
@@ -204,4 +205,18 @@ test('package, server and client versions stay in sync', () => {
   const pkg = JSON.parse(read('../package.json'))
   assert.equal(pkg.version, PLUGIN_VERSION)
   assert.ok(read('../client/client.js').includes(`data.plugin?.version || '${pkg.version}'`))
+})
+
+test('normalizeState sanitizes history entries and caps the log at HISTORY_LIMIT', () => {
+  const items = Array.from({ length: HISTORY_LIMIT + 50 }, (_, i) => ({
+    id: `h-${i}`, at: i, action: 'triggered', kind: 'error', sessionId: 's-one',
+    label: 'x', message: 'ok', attempt: 1, delayMs: 0,
+  }))
+  items.push({ id: 'bad-key', at: 1, action: 'triggered', kind: 'error', sessionId: 's-one', message: 'x', messageKey: 'notAKey' })
+  items.push({ id: 'bad-action', at: 1, action: 42, kind: 'error', sessionId: 's-one', message: 'x' })
+  const state = normalizeState({ version: STATE_VERSION, history: items })
+  assert.equal(state.history.length, HISTORY_LIMIT)
+  assert.ok(state.history.every(item => item.id !== 'bad-key' && item.id !== 'bad-action'))
+  assert.equal(state.history[0].id, 'h-0')
+  assert.equal(state.history[HISTORY_LIMIT - 1].id, `h-${HISTORY_LIMIT - 1}`)
 })

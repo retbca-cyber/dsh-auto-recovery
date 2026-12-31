@@ -118,10 +118,17 @@ window.__ModuleLoader__.load({
         historySkippedMissing: '会话不存在：{detail}',
         historySkippedUnresolvable: '多次尝试后仍无法打开会话：{detail}',
         historySkippedBusy: '会话仍在运行，未重复发送恢复指令',
+        historySkippedUnknown: '无法读取会话记录，已放弃本次自动恢复',
         historyTriggerFailedMax: '发送恢复指令失败，且已达到最大重试次数',
         historyTriggeredManual: '已手动触发恢复',
         historyTriggeredAttempt: '第 {attempt} 次自动恢复已发出',
         historySkippedUserStop: '手动停止不自动恢复',
+        refreshed: '已刷新',
+        retryDeferred: '恢复已排队，稍后会再尝试',
+        retryBusy: '该会话的恢复正在进行中',
+        gaveUpTitle: '已停止重试',
+        gaveUpHint: '以下会话已用完自动重试次数。补充预算或手动恢复后可再次尝试。',
+        sep: '：',
         session: '会话',
         active: '运行中',
         noActive: '当前没有运行中的对话。',
@@ -226,10 +233,17 @@ window.__ModuleLoader__.load({
         historySkippedMissing: 'Session does not exist: {detail}',
         historySkippedUnresolvable: 'Session still could not be opened after several attempts: {detail}',
         historySkippedBusy: 'The session is still running; no duplicate continuation was sent',
+        historySkippedUnknown: 'The session log was unreadable; this recovery was abandoned',
         historyTriggerFailedMax: 'Could not send the continuation, and the retry limit has been reached',
         historyTriggeredManual: 'Recovery triggered manually',
         historyTriggeredAttempt: 'Automatic recovery attempt #{attempt} sent',
         historySkippedUserStop: 'Manual stops are not recovered automatically',
+        refreshed: 'Refreshed',
+        retryDeferred: 'Recovery is queued and will be tried again shortly',
+        retryBusy: 'A recovery for this session is already in progress',
+        gaveUpTitle: 'Stopped retrying',
+        gaveUpHint: 'These sessions used up their automatic retry budget. Raise the budget or recover manually to try again.',
+        sep: ': ',
         session: 'Session',
         active: 'Running',
         noActive: 'No conversations are running right now.',
@@ -522,6 +536,10 @@ window.__ModuleLoader__.load({
       const [now, setNow] = useState(Date.now())
       const dirtyRef = useRef(false)
       const toastTimerRef = useRef(null)
+      // Bumped whenever a write (save / retry-now / reset) is applied. A status
+      // response that was in flight across a write is stale and is discarded,
+      // so polling can never roll the page back to pre-write settings.
+      const writeEpochRef = useRef(0)
 
       const notify = useCallback((message) => {
         setToast(message)
@@ -539,18 +557,21 @@ window.__ModuleLoader__.load({
       }, [])
 
       const load = useCallback(async (quiet = false) => {
+        const epoch = writeEpochRef.current
         if (!quiet) setRefreshing(true)
         try {
           const status = await api('status', { method: 'GET' })
+          if (writeEpochRef.current !== epoch) return
           acceptStatus(status, !quiet && !dirtyRef.current)
           setLoadError('')
+          if (quiet) notify(t('refreshed'))
         } catch (error) {
           if (!quiet) setLoadError(error.message === 'network' ? t('errorNetwork') : (error.message || t('errorUnknown')))
         } finally {
           setLoading(false)
           setRefreshing(false)
         }
-      }, [acceptStatus, t])
+      }, [acceptStatus, notify, t])
 
       useEffect(() => {
         load(false)
@@ -559,8 +580,12 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         const poll = setInterval(() => {
           if (typeof document !== 'undefined' && document.hidden) return
+          const epoch = writeEpochRef.current
           api('status', { method: 'GET' })
-            .then(status => acceptStatus(status, false))
+            .then(status => {
+              if (writeEpochRef.current !== epoch) return
+              acceptStatus(status, false)
+            })
             .catch(() => {})
         }, 3500)
         const tick = setInterval(() => setNow(Date.now()), 1000)
@@ -595,6 +620,7 @@ window.__ModuleLoader__.load({
         setFormError('')
         try {
           const payload = await api('settings', { method: 'POST', body: JSON.stringify(draft) })
+          writeEpochRef.current += 1
           dirtyRef.current = false
           acceptStatus(payload.status, true)
           notify(t('saved'))
@@ -610,10 +636,15 @@ window.__ModuleLoader__.load({
         setTriggeringId(sessionId)
         try {
           const payload = await api('retry-now', { method: 'POST', body: JSON.stringify({ sessionId }) })
+          writeEpochRef.current += 1
           acceptStatus(payload.status, false)
+          notify(payload.sent ? t('historyTriggeredManual') : t('retryDeferred'))
         } catch (error) {
           if (error.status === 404) {
             notify(t('pendingEmpty'))
+            load(true)
+          } else if (error.status === 409) {
+            notify(t('retryBusy'))
             load(true)
           } else {
             setFormError(error.message === 'network' ? t('errorNetwork') : (error.message || t('errorUnknown')))
@@ -631,6 +662,7 @@ window.__ModuleLoader__.load({
         setConfirmReset('')
         try {
           const payload = await api('reset', { method: 'POST', body: JSON.stringify({ scope }) })
+          writeEpochRef.current += 1
           acceptStatus(payload.status, false)
           notify(t(scope === 'logs' ? 'clearLogs' : 'resetStats'))
         } catch (error) {
@@ -644,9 +676,14 @@ window.__ModuleLoader__.load({
       }, [data, showAll])
 
       const pending = (data && Array.isArray(data.pending)) ? data.pending : []
+      const gaveUp = (data && Array.isArray(data.gaveUp)) ? data.gaveUp : []
       const active = (data && Array.isArray(data.active)) ? data.active : []
       const stats = (data && data.stats) || { errors: 0, interruptions: 0, attempts: 0, recovered: 0, gaveUp: 0, skipped: 0 }
+      const queueCount = pending.length + gaveUp.length
       const enabledDraft = draftValue.enabled === true
+      // The status card reports what is actually in effect on the server; only
+      // the switches and inputs below edit the pending draft.
+      const savedEnabled = !!settings && settings.enabled === true
       const numeric = (key) => ({
         type: 'number',
         value: draftValue[key] ?? '',
@@ -681,7 +718,7 @@ window.__ModuleLoader__.load({
         loadError && h(
           'div', { className: 'dshar-alert', role: 'alert' },
           h(Icon, { name: 'alert', size: 16 }),
-          h('span', null, `${t('loadFailed')}：${loadError}`),
+          h('span', null, `${t('loadFailed')}${t('sep')}${loadError}`),
           h('button', { type: 'button', onClick: () => load(false) }, t('retryLoad')),
         ),
         formError && h(
@@ -696,18 +733,18 @@ window.__ModuleLoader__.load({
           null,
           h(
             'section',
-            { className: `dshar-status${enabledDraft ? '' : ' is-off'}`, 'aria-label': 'status' },
+            { className: `dshar-status${savedEnabled ? '' : ' is-off'}`, 'aria-label': 'status' },
             h(
               'div', { className: 'dshar-status-copy' },
-              h('div', { className: 'dshar-status-title' }, h('span', { className: 'dshar-pulse' }), enabledDraft ? t('on') : t('off')),
-              h('p', { className: 'dshar-status-hint' }, enabledDraft ? t('onHint') : t('offHint')),
+              h('div', { className: 'dshar-status-title' }, h('span', { className: 'dshar-pulse' }), savedEnabled ? t('on') : t('off')),
+              h('p', { className: 'dshar-status-hint' }, savedEnabled ? t('onHint') : t('offHint')),
               h(
                 'div', { className: 'dshar-status-chips' },
-                h('span', { className: `dshar-chip${enabledDraft && draftValue.onError ? ' is-on' : ''}` },
-                  `${t('onError')} · ${enabledDraft && draftValue.onError ? 'ON' : 'OFF'}`),
-                h('span', { className: `dshar-chip${enabledDraft && draftValue.onInterrupted ? ' is-on' : ''}` },
-                  `${t('onInterrupted')} · ${enabledDraft && draftValue.onInterrupted ? 'ON' : 'OFF'}`),
-                h('span', { className: 'dshar-chip' }, `${t('maxRetries')} · ${draftValue.maxRetries ?? '–'}`),
+                h('span', { className: `dshar-chip${savedEnabled && settings.onError ? ' is-on' : ''}` },
+                  `${t('onError')} · ${savedEnabled && settings.onError ? 'ON' : 'OFF'}`),
+                h('span', { className: `dshar-chip${savedEnabled && settings.onInterrupted ? ' is-on' : ''}` },
+                  `${t('onInterrupted')} · ${savedEnabled && settings.onInterrupted ? 'ON' : 'OFF'}`),
+                h('span', { className: 'dshar-chip' }, `${t('maxRetries')} · ${settings.maxRetries ?? '–'}`),
               ),
             ),
             h(
@@ -829,11 +866,11 @@ window.__ModuleLoader__.load({
                 'div', { className: 'dshar-card-head' },
                 h('div', { className: 'dshar-card-icon' }, h(Icon, { name: 'refresh', size: 16 })),
                 h('div', null,
-                  h('h2', { className: 'dshar-card-title' }, `${t('pendingTitle')}${pending.length > 0 ? ` · ${pending.length}` : ''}`),
+                  h('h2', { className: 'dshar-card-title' }, `${t('pendingTitle')}${queueCount > 0 ? ` · ${queueCount}` : ''}`),
                   h('p', { className: 'dshar-card-hint' }, active.length > 0 ? t('activeCount', { n: active.length }) : t('noActive')),
                 ),
               ),
-              pending.length === 0
+              queueCount === 0
                 ? h('div', { className: 'dshar-empty' }, t('pendingEmpty'))
                 : h(
                   'div', { className: 'dshar-pending-list' },
@@ -853,6 +890,26 @@ window.__ModuleLoader__.load({
                         ),
                         h('div', { className: 'dshar-pending-sub' },
                           `${item.detail || ''}${item.detail ? ' · ' : ''}${remaining > 0 ? t('inSeconds', { n: remaining }) : t('inFlight')}`),
+                      ),
+                      h('button', {
+                        type: 'button', className: 'dshar-btn dshar-btn-sm', disabled: !!triggeringId,
+                        onClick: () => retryNow(item.sessionId),
+                      }, h(Icon, { name: 'play', size: 11 }), sending ? t('triggering') : t('retryNow')),
+                    )
+                  }),
+                  gaveUp.map(item => {
+                    const sending = triggeringId === item.sessionId
+                    return h(
+                      'div', { className: 'dshar-pending is-gaveup', key: item.sessionId },
+                      h('span', { className: 'dshar-pending-dot' }),
+                      h(
+                        'div', { className: 'dshar-pending-copy' },
+                        h('div', { className: 'dshar-pending-top' },
+                          h('span', null, item.label || item.sessionId),
+                          h('span', { className: 'dshar-badge is-red' }, t('action_gaveUp')),
+                          h('span', { className: 'dshar-badge is-gray' }, `#${item.attempt ?? 0}`),
+                        ),
+                        h('div', { className: 'dshar-pending-sub' }, item.detail || t('gaveUpHint')),
                       ),
                       h('button', {
                         type: 'button', className: 'dshar-btn dshar-btn-sm', disabled: !!triggeringId,
@@ -923,7 +980,7 @@ window.__ModuleLoader__.load({
           ),
           h(
             'footer', { className: 'dshar-footer' },
-            h('span', null, t('footer', { version: data.plugin?.version || '0.1.6' })),
+            h('span', null, t('footer', { version: data.plugin?.version || '0.1.7' })),
             h(
               'div', { className: 'dshar-footer-actions' },
               confirmReset === 'logs'
